@@ -74,7 +74,7 @@ skript om du behöver det.
 ## Utveckling
 
 ```bash
-pytest tests/ -v
+pytest tests/ -n auto                  # parallel; drop -n auto to debug serially
 black . && isort . && flake8 && mypy .
 cd frontend-v3 && npm run lint
 ```

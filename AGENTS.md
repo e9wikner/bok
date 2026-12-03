@@ -19,7 +19,7 @@ pip install -r requirements.txt
 python main.py --init-db --seed        # one-time DB init + test data
 DEBUG=true python main.py              # serve on 127.0.0.1:8000 (default secrets need DEBUG=true)
 
-pytest tests/ -v
+pytest tests/ -n auto                  # parallel; drop -n auto to debug serially
 pytest tests/test_ledger.py::test_name
 black . && isort . && flake8 && mypy . # config i pyproject.toml och .flake8
 

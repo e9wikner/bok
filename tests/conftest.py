@@ -1,6 +1,7 @@
 """Test configuration and fixtures."""
 
 import os
+import sqlite3
 import tempfile
 from datetime import date
 
@@ -37,19 +38,40 @@ def auth_headers():
     return {"Authorization": f"Bearer {settings.api_key}"}
 
 
+@pytest.fixture(scope="session")
+def _migrated_template(tmp_path_factory):
+    """Run every migration once per session into a template file; each
+    test copies it instead of replaying 58 migrations (~47 ms per test)."""
+    path = str(tmp_path_factory.mktemp("template") / "template.db")
+    original_path = db.db_path
+    db.db_path = path
+    db.disconnect()
+    db.init_db()
+    db.disconnect()
+    db.db_path = original_path
+    return path
+
+
 @pytest.fixture(scope="function")
-def test_db():
+def test_db(_migrated_template):
     """Create temporary test database."""
     # Create temp db file
     fd, path = tempfile.mkstemp(suffix=".db")
     os.close(fd)
+
+    # Copy the migrated schema; the backup API also carries the WAL content.
+    src = sqlite3.connect(_migrated_template)
+    dst = sqlite3.connect(path)
+    src.backup(dst)
+    dst.close()
+    src.close()
 
     # Swap the global db to use the temp path
     original_path = db.db_path
     db.db_path = path
     db.disconnect()  # Drop any existing connection so it reconnects to new path
 
-    # Initialize schema
+    # Already migrated: this only confirms the schema version and returns.
     db.init_db()
 
     yield db
