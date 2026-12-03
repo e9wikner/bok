@@ -1892,6 +1892,7 @@ def test_u6_args_are_section_6_2():
         "currency",
         "total_ore",
         "vat_ore",
+        "invoice_number",
         "lines",
         "expected_voucher_id",
     ]
@@ -3008,9 +3009,10 @@ def test_u11_intake_pass_saves_its_run_id(period_id, purchase_accounts, intake_d
 #: sha256 of `tolka_underlag`'s `input_schema`, taken on `e2ad486` (U14),
 #: before the route: the request body reuses the tool's fields without
 #: changing the tool's schema -- the schemas are the cached prefix. Re-taken
-#: when the model's docstring lost its spec citation.
+#: when the model's docstring lost its spec citation, and when it got
+#: `invoice_number` (migration 057).
 _TOLKA_UNDERLAG_SCHEMA_SHA256 = (
-    "685e9f8a507628affc248f05ead9c691add18a7b5f933f6a0b9198f4e4ca0131"
+    "6cdd5ae59a94c6ef1d85409566d8631e0d14233e7d0daaeb920dde1e281715e1"
 )
 
 

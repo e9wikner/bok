@@ -142,6 +142,26 @@ MISSING_DOCUMENT_SQL = (
     " AND NOT EXISTS (SELECT 1 FROM voucher_source_references vsr"
     " WHERE vsr.voucher_id = vouchers.id))"
 )
+# A voucher that only settles a booked receivable or payable: every row on a
+# bank or cash account (19xx), kundfordringar (151x), leverantörsskulder
+# (244x) or öresutjämning, at least one on 151x/244x. Its business event is
+# the invoice voucher. A deposit slip or a payment advice may still be its
+# underlag, but a document that states VAT records a purchase or a sale and
+# never is: next month's subscription invoice, dated days after the payment
+# of the last one, has the same amount. `match_candidates` leaves such a
+# voucher out for a document with VAT.
+SETTLEMENT_SQL = (
+    "(EXISTS (SELECT 1 FROM voucher_rows st_s"
+    " WHERE st_s.voucher_id = vouchers.id"
+    " AND (st_s.account_code BETWEEN '1510' AND '1519'"
+    " OR st_s.account_code BETWEEN '2440' AND '2449'))"
+    " AND NOT EXISTS (SELECT 1 FROM voucher_rows st_o"
+    " WHERE st_o.voucher_id = vouchers.id"
+    " AND NOT (st_o.account_code BETWEEN '1900' AND '1999'"
+    " OR st_o.account_code BETWEEN '1510' AND '1519'"
+    " OR st_o.account_code BETWEEN '2440' AND '2449'"
+    f" OR st_o.account_code = '{ROUNDING_ACCOUNT}')))"
+)
 # A human's current approval to stand without underlag (migration 051). It
 # takes the voucher out of the list, never out of the matching: an underlag
 # that arrives later is still set against it through `MISSING_DOCUMENT_SQL`.
@@ -654,13 +674,17 @@ class VoucherRepository:
         *,
         date_window: Tuple[int, int],
         amount_window_ore: int,
+        include_settlements: bool = True,
     ) -> List[MatchCandidateRow]:
         """Posted vouchers an underlag could belong to,
         in one query.
 
         Candidates are posted, lack a document of their own
         (`MISSING_DOCUMENT_SQL`: a statement row alone does not shut a
-        voucher out; so no SIE4 import, §12.5), and are not in series `IB`. *date_window* is
+        voucher out; so no SIE4 import, §12.5), and are not in series `IB`.
+        Without *include_settlements*, a voucher that only settles a
+        receivable or payable (`SETTLEMENT_SQL`) is left out too: the
+        service passes it false for a document with VAT. *date_window* is
         `(days_before, days_after)` around *document_date*, both ends
         included; *amount_window_ore* bounds `|total_ore − voucher_ore|`.
         Both come from the caller (`services/interpretation.py`); there are
@@ -681,6 +705,8 @@ class VoucherRepository:
             "vouchers.series != 'IB'",
             MISSING_DOCUMENT_SQL,
         ]
+        if not include_settlements:
+            where.append(f"NOT {SETTLEMENT_SQL}")
         params: list = []
         if document_date is not None:
             before, after = date_window

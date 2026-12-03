@@ -33,8 +33,8 @@ class InterpretationRepository:
             (id, intake_source_id, vendor, document_date, currency, total_ore,
              vat_ore, lines_json, checks_json, confidence, match_json,
              candidates_json, expected_voucher_id, expected_json, actor,
-             agent_run_id, thread_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             agent_run_id, thread_id, created_at, invoice_number)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 interpretation.id,
@@ -59,6 +59,7 @@ class InterpretationRepository:
                 interpretation.agent_run_id,
                 interpretation.thread_id,
                 interpretation.created_at.isoformat(sep=" "),
+                interpretation.invoice_number,
             ),
         )
         if _commit:
@@ -106,6 +107,7 @@ class InterpretationRepository:
             currency=row["currency"],
             total_ore=row["total_ore"],
             vat_ore=row["vat_ore"],
+            invoice_number=row["invoice_number"],
             confidence=row["confidence"],
             expected_voucher_id=row["expected_voucher_id"],
             actor=row["actor"],

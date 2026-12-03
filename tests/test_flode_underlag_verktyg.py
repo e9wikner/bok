@@ -34,8 +34,9 @@ period_id = fu.period_id
 #: `stang_perioder`. Re-taken for migration 045, which adds `comment` and
 #: `valuta` to `posta_verifikation` and `foresla_verifikation`. Re-taken when
 #: the argument models' docstrings lost their citations of the removed specs.
+#: Re-taken when `tolka_underlag` got `invoice_number` (migration 057).
 _FIRST_TWELVE_SHA256 = (
-    "fdec4526b2a40343cf31f808c76d767cb91f1f56759e4eb67ccf7b3333149575"
+    "915b10530a282133691764e2f046c7c0a93819f8b3687c43dee29875152a5b84"
 )
 
 

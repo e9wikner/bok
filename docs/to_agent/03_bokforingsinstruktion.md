@@ -64,6 +64,10 @@ Därför:
    verktyget `tolka_underlag` gör samma sak med
    `POST /api/v1/intake/{id}/interpretation`, med samma fält utom `source_id`.
    Ingenting kopplas förrän användaren har sagt ja, utom vid exakt match.
+   Har underlaget ett fakturanummer, ta med det i `invoice_number`. Servern
+   matchar då inte underlaget mot en verifikation vars text anger ett annat
+   fakturanummer. Ett underlag med moms matchas aldrig mot en verifikation
+   som bara betalar en redan bokförd faktura.
    Anger underlaget ett eget datum per rad, som förfallodagarna i ett beslut
    om debiterad preliminärskatt eller en betalningsplan, ta med datumet i
    radens `date` och radens text som den står. Servern jämför då varje rad

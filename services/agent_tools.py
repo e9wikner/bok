@@ -772,6 +772,14 @@ class TolkaUnderlagArgs(BaseModel):
     currency: str = Field("SEK", pattern="^[A-Z]{3}$")
     total_ore: int = Field(..., ge=0)
     vat_ore: Optional[int] = Field(None, ge=0)
+    invoice_number: Optional[str] = Field(
+        None,
+        min_length=1,
+        max_length=50,
+        description="Fakturanumret som det står på underlaget, om det har "
+        "ett. En verifikation vars text anger ett annat fakturanummer "
+        "matchas då inte mot underlaget.",
+    )
     lines: list[TolkaUnderlagLine] = Field(default_factory=list, max_length=100)
     expected_voucher_id: Optional[str] = None
 

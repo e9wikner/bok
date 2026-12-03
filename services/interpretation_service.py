@@ -113,6 +113,9 @@ class InterpretationService:
                 args.total_ore,
                 date_window=(DATE_WINDOW_DAYS_BEFORE, DATE_WINDOW_DAYS_AFTER),
                 amount_window_ore=amount_window_ore(args.total_ore),
+                # A document with VAT is a purchase or a sale, never the
+                # underlag of a voucher that only pays one (`SETTLEMENT_SQL`).
+                include_settlements=not args.vat_ore,
             )
             if args.currency == "SEK"
             else []
@@ -143,6 +146,7 @@ class InterpretationService:
             currency=args.currency,
             total_ore=args.total_ore,
             vat_ore=args.vat_ore,
+            invoice_number=getattr(args, "invoice_number", None),
             lines=read["lines"],
             checks=checks.to_dict(),
             confidence=confidence(checks),
@@ -244,6 +248,11 @@ class InterpretationService:
                 "currency": interpretation.currency,
                 "total_ore": interpretation.total_ore,
                 "vat_ore": interpretation.vat_ore,
+                **(
+                    {"invoice_number": interpretation.invoice_number}
+                    if interpretation.invoice_number is not None
+                    else {}
+                ),
                 "lines": interpretation.lines,
             },
             "checks": interpretation.checks,
@@ -296,8 +305,10 @@ class InterpretationService:
 def _read(args: MatchRead) -> Dict[str, Any]:
     """§6.5's `read`: what the model sent, field for field and in §6.2's
     order, as JSON -- nothing added, nothing normalised. `source_id` and
-    `expected_voucher_id` are not a reading of the document."""
-    return {
+    `expected_voucher_id` are not a reading of the document.
+    `invoice_number` only when the model gave one, so a read without it
+    reads as before."""
+    read: Dict[str, Any] = {
         "vendor": args.vendor,
         "document_date": (
             args.document_date.isoformat() if args.document_date else None
@@ -305,8 +316,12 @@ def _read(args: MatchRead) -> Dict[str, Any]:
         "currency": args.currency,
         "total_ore": args.total_ore,
         "vat_ore": args.vat_ore,
-        "lines": [_read_line(line) for line in args.lines],
     }
+    invoice_number = getattr(args, "invoice_number", None)
+    if invoice_number is not None:
+        read["invoice_number"] = invoice_number
+    read["lines"] = [_read_line(line) for line in args.lines]
+    return read
 
 
 def _read_line(line: Any) -> Dict[str, Any]:

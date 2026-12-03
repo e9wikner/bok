@@ -255,15 +255,62 @@ class Matching:
 
 def match_document(read: MatchRead, rows: Sequence[MatchCandidateRow]) -> Matching:
     """§7.1-§7.4 on the rows `match_candidates` gave. A document in another
-    currency than SEK is not matched: no match, no candidates."""
+    currency than SEK is not matched: no match, no candidates. A row whose
+    text names another invoice number than the document's is left out
+    (`invoice_number_conflicts`): it is another invoice, whatever the
+    amount and date say."""
     if read.currency != "SEK":
         return Matching(match=None, candidates=[])
+    invoice_number = getattr(read, "invoice_number", None)
+    if invoice_number:
+        rows = [
+            row for row in rows if not invoice_number_conflicts(invoice_number, row)
+        ]
     keyed = _ranked(read, rows)
     candidates = [candidate for _, candidate in keyed[:MAX_CANDIDATES]]
     match = None
     if keyed and (len(keyed) == 1 or keyed[0][0] != keyed[1][0]):
         match = build_match(read, keyed[0][1])
     return Matching(match=match, candidates=candidates)
+
+
+# An invoice number as a voucher text or a statement row states it: "faktura
+# 14586131", "fakturanr: 2026-117", "Invoice #A1234". Only after such a word,
+# so an OCR or an order number is never read as one, and only a token with a
+# digit, so "faktura avseende ..." names nothing.
+_INVOICE_REF = re.compile(
+    r"\b(?:fakturanummer|fakturanr|faktura|fakt|invoice|inv)\b\.?\s*"
+    r"(?:(?:nummer|number|nr|no)\b\.?\s*)?[:#]?\s*([A-Za-z0-9][A-Za-z0-9/-]{2,})",
+    re.IGNORECASE,
+)
+
+
+def _normalise_ref(text: str) -> str:
+    return re.sub(r"[^0-9a-z]", "", text.casefold())
+
+
+def invoice_number_conflicts(invoice_number: str, row: MatchCandidateRow) -> bool:
+    """True when the voucher's description or its statement row names an
+    invoice number and none is the document's *invoice_number*. A text that
+    names no invoice number, or that holds the document's anywhere, is no
+    conflict."""
+    wanted = _normalise_ref(invoice_number)
+    if not wanted:
+        return False
+    bank = row.bank_transaction
+    texts = [row.voucher_description] + (
+        [bank.description, bank.counterpart_name] if bank is not None else []
+    )
+    named: set = set()
+    for text in texts:
+        if not text:
+            continue
+        if wanted in _normalise_ref(text):
+            return False
+        for ref in _INVOICE_REF.findall(text):
+            if any(ch.isdigit() for ch in ref):
+                named.add(_normalise_ref(ref))
+    return bool(named)
 
 
 # ---------------------------------------------------------------------------

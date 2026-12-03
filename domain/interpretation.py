@@ -135,6 +135,7 @@ class Interpretation:
     document_date: Optional[date] = None
     currency: str = "SEK"
     vat_ore: Optional[int] = None
+    invoice_number: Optional[str] = None
     lines: List[Dict[str, Any]] = field(default_factory=list)
     match: Optional[Match] = None
     candidates: List[Candidate] = field(default_factory=list)
