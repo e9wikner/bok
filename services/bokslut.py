@@ -277,10 +277,27 @@ class BokslutService:
     def _kontroller(
         self, fiscal_year_id, fy, declaration, sru, vat, ar, skatt
     ) -> List[Dict[str, str]]:
+        from datetime import date
+
         from services.tax_adjustments import kronor
 
         out: List[Dict[str, str]] = []
         closing = self._closing(fiscal_year_id)
+        # Bokslutsposterna (resultat, momsavstämning, skatt, deklaration och
+        # årsredovisning) kan inte göras förrän året har tagit slut. Medan det
+        # pågår är de upplysningar, inte något att åtgärda.
+        pagar = date.today() <= fy.end_date
+        bokslut_niva = INFO if pagar else VARNING
+        if pagar:
+            out.append(
+                _kontroll(
+                    "pagar",
+                    INFO,
+                    "Räkenskapsåret pågår",
+                    f"Året slutar {fy.end_date.isoformat()}. Bokslutet görs efter det; "
+                    "kontrollerna nedan visar läget hittills.",
+                )
+            )
         br = ar["balansrakning"]
 
         diff = br["summa_tillgangar"][0] - br["summa_ek_skulder"][0]
@@ -304,7 +321,7 @@ class BokslutService:
             if unclosed == 0
             else _kontroll(
                 "resultat",
-                VARNING,
+                bokslut_niva,
                 "Årets resultat är inte bokfört",
                 f"{kronor(unclosed)} kr ligger kvar på resultatkontona. Bokför "
                 "årets resultat (8999 mot 2099) när skatten är bokförd.",
@@ -319,7 +336,7 @@ class BokslutService:
             out.append(
                 _kontroll(
                     "momsavstamning",
-                    VARNING,
+                    bokslut_niva,
                     "Momsavstämningen är inte bokförd",
                     f"Momskontona 2610–2649 har {kronor(-moms_saldo)} kr kvar. Bokför "
                     f"avstämningen mot 2650 ({ruta49} kr att betala enligt ruta 49).",
@@ -346,7 +363,7 @@ class BokslutService:
             out.append(
                 _kontroll(
                     "skatt",
-                    VARNING,
+                    bokslut_niva,
                     "Bolagsskatten är inte bokförd",
                     f"Beräknad skatt är {skatt['beraknad_skatt']} kr (20,6 % av "
                     f"{skatt['underlag']} kr). Bokför den på 8910 mot 2512.",
@@ -356,7 +373,7 @@ class BokslutService:
             out.append(
                 _kontroll(
                     "skatt",
-                    INFO if abs(diff_skatt) < 100 else VARNING,
+                    INFO if abs(diff_skatt) < 100 else bokslut_niva,
                     "Bokförd skatt skiljer sig från beräknad",
                     f"Bokfört {skatt['bokford_skatt']} kr, beräknat {skatt['beraknad_skatt']} kr "
                     f"(20,6 % av överskottet {skatt['overskott']} kr avrundat nedåt till "
@@ -369,7 +386,7 @@ class BokslutService:
         for w in sru.warnings:
             if w.startswith("Årsspecifik SRU-mappning"):
                 continue
-            out.append(_kontroll("ink2", VARNING, "Inkomstdeklarationen", w))
+            out.append(_kontroll("ink2", bokslut_niva, "Inkomstdeklarationen", w))
 
         for adj in skatt["justeringar"]:
             if adj["override"] is not None and adj["override"] != adj["calculated"]:
@@ -406,7 +423,7 @@ class BokslutService:
             out.append(
                 _kontroll(
                     f"ar_{m['key']}",
-                    VARNING,
+                    bokslut_niva,
                     "Årsredovisningen saknar en uppgift",
                     m["label"],
                 )
@@ -414,7 +431,7 @@ class BokslutService:
         for w in ar["warnings"]:
             out.append(_kontroll("ar_varning", INFO, "Årsredovisningen", w))
 
-        if not getattr(fy, "locked", False):
+        if not pagar and not getattr(fy, "locked", False):
             out.append(
                 _kontroll(
                     "last",

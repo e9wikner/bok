@@ -372,6 +372,32 @@ class TestApi:
         # Skatt och resultat är inte bokförda i testbolaget.
         assert ids["skatt"] == "varning"
         assert ids["resultat"] == "varning"
+        assert "pagar" not in ids
+
+    def test_ett_pagaende_ar_har_inget_att_atgarda_i_bokslutet(
+        self, ar, client, monkeypatch
+    ):
+        """Före årets sista dag kan bokslutet inte göras: resultat, skatt
+        och årsredovisning är upplysningar, inte varningar."""
+        import datetime as dt
+
+        class Dag(dt.date):
+            @classmethod
+            def today(cls):
+                return cls(2025, 12, 3)
+
+        monkeypatch.setattr(dt, "date", Dag)
+        d = client.get(f"/api/v1/bokslut/{ar}").json()
+        ids = {k["id"]: k["niva"] for k in d["kontroller"]}
+        assert ids["pagar"] == "info"
+        assert ids["skatt"] == "info"
+        assert ids["resultat"] == "info"
+        assert not [
+            k
+            for k in d["kontroller"]
+            if k["id"].startswith("ar_") and k["niva"] != "info"
+        ]
+        assert "last" not in ids
         for f in d["nedladdningar"]:
             if f["id"].endswith("_pdf"):
                 continue  # WeasyPrint kräver systembibliotek
