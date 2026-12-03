@@ -70,9 +70,7 @@ def merge_section(document: str, rubrik: str, text: str) -> str:
     return "\n\n".join(parts).rstrip("\n") + "\n"
 
 
-def update_section(
-    *, rubrik: str, text: str, change_summary: str, actor: str
-) -> dict:
+def update_section(*, rubrik: str, text: str, change_summary: str, actor: str) -> dict:
     current = AgentInstructionRepository.get_active(SCOPE)
     merged = merge_section(current["content_markdown"], rubrik, text)
     if merged == current["content_markdown"]:
