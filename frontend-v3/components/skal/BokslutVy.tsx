@@ -166,6 +166,23 @@ function ParKolumner({ par, summa }: { par: Par; summa?: boolean }) {
   );
 }
 
+/** Konton med belopp, "1930 1 000 kr · 2610 250 kr"; kontonamnet visas när musen är över numret. */
+function KontoBelopp({ konton }: { konton: { konto: string; namn: string; belopp: number }[] }) {
+  return (
+    <>
+      {konton.map((k, i) => (
+        <Fragment key={`${k.konto}-${i}`}>
+          {i > 0 && " · "}
+          <span title={k.namn || undefined} className={k.namn ? "cursor-help" : undefined}>
+            {k.konto}
+          </span>{" "}
+          {kronor(k.belopp)}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 const NIVA_TON: Record<Kontroll["niva"], "fel" | "vantar" | "klart" | undefined> = {
   fel: "fel",
   varning: "vantar",
@@ -398,11 +415,13 @@ function Ink2Flik({ b }: { b: Bokslut }) {
                 key={`${r.code}-${i}`}
                 titel={`${r.code} ${r.label}`}
                 meta={
-                  r.source_accounts.length
-                    ? r.source_accounts.map((a) => `${a.account} ${kronor(a.value)}`).join(" · ")
-                    : r.sru_fields.length
-                      ? `fält ${r.sru_fields.join(", ")}`
-                      : undefined
+                  r.source_accounts.length ? (
+                    <KontoBelopp
+                      konton={r.source_accounts.map((a) => ({ konto: a.account, namn: a.name, belopp: a.value }))}
+                    />
+                  ) : r.sru_fields.length ? (
+                    `fält ${r.sru_fields.join(", ")}`
+                  ) : undefined
                 }
                 hoger={kronor(r.value)}
               />
@@ -436,9 +455,11 @@ function MomsFlik({ b }: { b: Bokslut }) {
             key={r.box}
             titel={`${r.box} ${r.label}`}
             meta={
-              r.sources.length && r.box !== "49"
-                ? r.sources.map((s) => `${s.account_code} ${kronor(s.amount_sek)}`).join(" · ")
-                : undefined
+              r.sources.length && r.box !== "49" ? (
+                <KontoBelopp
+                  konton={r.sources.map((s) => ({ konto: s.account_code, namn: s.account_name, belopp: s.amount_sek }))}
+                />
+              ) : undefined
             }
             hoger={kronor(r.amount_sek)}
             summa={r.box === "49"}
