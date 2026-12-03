@@ -7,6 +7,18 @@ import type { LasData } from "@/lib/skal/las";
 /** En beloppskolumns bredd, samma i rubriken och i raden (`VyRad`). */
 export const KOLUMN_BREDD = "w-[124px]";
 
+/** Samma på mobilen, där bara två kolumner får plats (`kolumnerPaMobil`). */
+export const MOBIL_KOLUMN_BREDD = "w-[88px]";
+
+/**
+ * Två beloppskolumner (debet och kredit) får plats bredvid titeln även på
+ * mobilen; fler (Balansräkningens tre) gör det inte, och står då i metaraden.
+ * `antal` räknar högerkolumnen med.
+ */
+export function kolumnerPaMobil(antal: number): boolean {
+  return antal <= 2;
+}
+
 /**
  * `VySektion`: rubriken är en rubrik — sans 16 (mobil 17), medelvikt, full
  * textfärg och en linje under — så att den bär listan även på mobilen. Den
@@ -39,7 +51,8 @@ export function VySektion({
   tom?: string;
   /**
    * Beloppskolumnernas rubriker, i linje med radernas kolumner. Mobilen har
-   * bara högerkolumnen, så där står bara den sista.
+   * bara högerkolumnen när kolumnerna är fler än två, och då står bara den
+   * sista.
    */
   kolumner?: string[];
   /** Visar pilen som fäller ihop sektionens rader (månaderna i Verifikationer). */
@@ -49,6 +62,7 @@ export function VySektion({
   const [hopfalld, setHopfalld] = useState(false);
   if (antalRader === 0 && !tom) return null;
   const desktop = variant === "desktop";
+  const allaKolumner = kolumner && (desktop || kolumnerPaMobil(kolumner.length));
 
   return (
     <div className="flex flex-col">
@@ -78,14 +92,14 @@ export function VySektion({
           )}
           {titel}
         </h3>
-        {kolumner && desktop && (
+        {allaKolumner && (
           <span className="flex shrink-0">
             {kolumner.map((k) => (
-              <KolumnRubrik key={k} text={k} />
+              <KolumnRubrik key={k} text={k} bredd={desktop ? KOLUMN_BREDD : MOBIL_KOLUMN_BREDD} />
             ))}
           </span>
         )}
-        {kolumner && !desktop && <KolumnRubrik text={kolumner[kolumner.length - 1]} bredd="" />}
+        {kolumner && !allaKolumner && <KolumnRubrik text={kolumner[kolumner.length - 1]} bredd="" />}
         {las && <LasKnapp {...las} />}
       </div>
       {fallbar && hopfalld && antalRader > 0 ? null : antalRader === 0 ? (

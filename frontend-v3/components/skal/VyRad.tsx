@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LasKnapp } from "@/components/skal/LasKnapp";
-import { KOLUMN_BREDD } from "@/components/skal/VySektion";
+import { KOLUMN_BREDD, MOBIL_KOLUMN_BREDD, kolumnerPaMobil } from "@/components/skal/VySektion";
 import { useBeslutFokus } from "@/components/skal/BeslutFokus";
 import { useDetalj } from "@/components/skal/DetaljKontext";
 import { aldersTon } from "@/lib/chattyta/alder";
@@ -166,14 +166,18 @@ export function VyRad({
   const yta = nyAktiv ? "var(--bok-klart-yta)" : pagaende ? "var(--bok-yta-svag)" : undefined;
   const textFarg = pagaende || struken ? "var(--bok-meta)" : undefined;
   const streck = struken ? "line-through" : undefined;
-  const iKolumner = !!kolumner && storlek === "desktop";
+  const iKolumner = !!kolumner && (storlek === "desktop" || kolumnerPaMobil(kolumner.length + 1));
+  const kolumnBredd = storlek === "desktop" ? KOLUMN_BREDD : MOBIL_KOLUMN_BREDD;
+  // Balansräkningens ingående och förändring är dämpade bredvid saldot; debet
+  // och kredit väger lika och står i samma färg.
+  const dampad = !!kolumner && kolumner.length > 1;
   // En rapportrad (kontonummer eller beloppskolumner) står på en rad och kan
   // packas tätare; en rad med metarad behöver luften.
   const nummerKolumn = storlek === "desktop" && nummer !== undefined;
   const tabell = nummerKolumn || iKolumner;
-  // Mobilen har inte bredd för kolumnerna: de står i metaraden i stället.
+  // Mobilen har inte bredd för fler än två kolumner: de står i metaraden i stället.
   const kolumnMeta =
-    kolumner && storlek === "mobil"
+    kolumner && !iKolumner
       ? kolumner
           .map((k, i) => (k ? `${kolumnRubriker?.[i] ?? ""} ${k}`.trim() : ""))
           .filter(Boolean)
@@ -296,8 +300,14 @@ export function VyRad({
             <span
               key={i}
               data-testid="vyrad-kolumn"
-              className={`bok-mono bok-tal whitespace-nowrap text-right text-[14px] ${KOLUMN_BREDD}`}
-              style={{ color: summa ? textFarg : "var(--bok-text-dampad)", fontWeight: summa ? 500 : undefined }}
+              className={`bok-mono bok-tal whitespace-nowrap text-right ${
+                storlek === "desktop" ? "text-[14px]" : "text-[15px]"
+              } ${kolumnBredd}`}
+              style={{
+                color: summa || !dampad ? textFarg : "var(--bok-text-dampad)",
+                fontWeight: summa ? 500 : undefined,
+                textDecoration: streck,
+              }}
             >
               {k}
             </span>
@@ -307,7 +317,7 @@ export function VyRad({
       <span
         className={`bok-mono bok-tal whitespace-nowrap ${
           storlek === "desktop" ? "text-[14px]" : "text-[15px]"
-        } ${iKolumner ? `-ml-[14px] shrink-0 text-right ${KOLUMN_BREDD}` : ""}`}
+        } ${iKolumner ? `-ml-[14px] shrink-0 text-right ${kolumnBredd}` : ""}`}
         style={{ color: textFarg, fontWeight: summa ? 500 : undefined, textDecoration: streck }}
       >
         {hogerFore && (

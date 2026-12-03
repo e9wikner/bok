@@ -121,6 +121,14 @@ describe("rapportrader", () => {
     expect(screen.queryByTestId("vyrad-nummer")).not.toBeInTheDocument();
     expect(screen.getByText("1920 · ib 582 306 · −401 018")).toBeInTheDocument();
   });
+
+  it("står debet och kredit i egna kolumner även på mobilen", () => {
+    render(
+      <VyRad titel="Bruttolön" meta="7000" hoger="" kolumner={["52 000"]} kolumnRubriker={["Debet", "Kredit"]} storlek="mobil" />
+    );
+    expect(screen.getByTestId("vyrad-kolumn")).toHaveTextContent("52 000");
+    expect(screen.getByText("7000")).toBeInTheDocument();
+  });
 });
 
 describe("medGrupper", () => {
