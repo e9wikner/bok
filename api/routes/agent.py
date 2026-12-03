@@ -89,7 +89,7 @@ async def create_and_post_agent_voucher(
             )
         if outcome.kind == IdempotencyOutcome.MISMATCH:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={
                     "error": "Idempotency-Key already used for a different request",
                     "code": "idempotency_key_reuse",

@@ -18,7 +18,7 @@ MAX_SIE4_BYTES = 10 * 1024 * 1024
 
 def _too_large() -> HTTPException:
     return HTTPException(
-        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
         detail={"error": "File too large", "code": "file_too_large"},
     )
 

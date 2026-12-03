@@ -9,10 +9,19 @@ import os
 import sqlite3
 import threading
 from contextlib import contextmanager
+from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
 
 from config import settings
+
+# Python 3.12 deprecated sqlite3's built-in date/datetime adapters. These
+# write exactly what they wrote (date: "2026-03-01", datetime:
+# "2026-03-01 12:00:00"), so stored values are unchanged. sqlite3 looks
+# adapters up by exact type, so datetime needs its own despite subclassing
+# date.
+sqlite3.register_adapter(date, date.isoformat)
+sqlite3.register_adapter(datetime, lambda value: value.isoformat(" "))
 
 
 class Database:

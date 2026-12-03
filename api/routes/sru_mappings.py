@@ -7,7 +7,7 @@ Maps accounts to Swedish tax declaration (INK2) fields.
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from api.deps import get_current_actor, verify_api_key
 from db.database import get_db
@@ -68,8 +68,7 @@ class SRUMappingResponse(BaseModel):
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 def _default_sru_mapping_for_account(account_code: str) -> Optional[str]:
@@ -92,7 +91,7 @@ def _mapping_account_code(mapping: SRUMappingCreate) -> str:
     account_code = mapping.account_code or mapping.account_id
     if not account_code:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="account_code or account_id is required",
         )
     return account_code
