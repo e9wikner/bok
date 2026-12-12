@@ -560,6 +560,11 @@ class DraftService:
         #     decision that based a link refers to the receipt through the
         #     linked voucher -- the server's lookup, never the agent's claim.
         self._record_source_reference(draft, voucher)
+        # 3c. A closing entry (issue #72): posted by a human only, and its
+        #     own underlag -- the waiver `none` in the same transaction.
+        from services.bokslut_entries import BokslutEntryService
+
+        BokslutEntryService().on_posting(voucher, actor=actor)
 
         if _commit:
             db.commit()

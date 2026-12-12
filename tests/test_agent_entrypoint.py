@@ -780,3 +780,34 @@ def test_accounting_instruction_says_the_kvittens_books_the_agi():
     assert "Kvittensen är det enda som startar AGI:ns bokföring" in text
     assert "bokförs aldrig från kontoutdraget" in text
     assert "`bokfor_agi` med år, månad och kvittensen som `source_id`" in text
+
+
+BOKSLUT_DOC_PATH = Path("docs/to_agent/05_bokslut.md")
+
+
+def test_bokslut_instruction_states_the_order_and_who_posts():
+    """Issue #72: the closing entries' order, that the amounts are the
+    server's, and that the agent never posts one itself."""
+    text = _flat(BOKSLUT_DOC_PATH.read_text(encoding="utf-8"))
+    order = [
+        text.index("**Momsavräkningen.**"),
+        text.index("**Periodiseringsfonden.**"),
+        text.index("**Skatten.**"),
+        text.index("**Årets resultat.**"),
+    ]
+    assert order == sorted(order)
+    assert "Beloppen kommer alltid från servern, aldrig från dig." in text
+    assert "Du postar aldrig en bokslutspost själv." in text
+    assert "`foresla_bokslutsposter`" in text
+    for tool in ("las_resultatrakning", "las_balansrakning", "las_saldon"):
+        assert f"`{tool}`" in text
+    assert "Summera aldrig verifikationerna själv" in text
+
+
+def test_runtime_system_prompt_has_the_bokslut_instruction(test_db):
+    """The file is runtime content: it reaches the prompt the runtime sends."""
+    from services.agent_session import build_system_prompt
+
+    prompt = _flat(build_system_prompt())
+    assert "# Bokslut" in build_system_prompt()
+    assert "Du postar aldrig en bokslutspost själv." in prompt

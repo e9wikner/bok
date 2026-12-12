@@ -68,6 +68,7 @@ class TestSystemInstructions:
         assert "02_bokforingsprocess.md" in filenames
         assert "03_bokforingsinstruktion.md" in filenames
         assert "04_sie4_import_och_rakenskapsar.md" in filenames
+        assert "05_bokslut.md" in filenames
 
         for name in filenames:
             path = os.path.join(DOCS_TO_AGENT_DIR, name)

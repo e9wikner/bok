@@ -157,6 +157,17 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
   then. The posting tools refuse to date an underlag out of a locked period
   without a decision, or into another fiscal year
   (`FiscalYearService.check_underlag_dates`).
+- **A closing entry is laid out by the server and posted by a human.**
+  `foresla_bokslutsposter` takes only the fiscal year; the server picks the
+  next entry (moms → periodiseringsfond choice → skatt → årets resultat, and
+  the disposition once last year's stämma is stated) with the amounts of the
+  Bokslut checks, one card at a time in `bokslut.rapporter`
+  (`services/bokslut_entries.py`, migration 058, append-only). Posting one
+  with the API key gets `403 human_only`; the press records the underlag
+  waiver `none` and lays out the next card. The amounts in `services/bokslut.py`
+  (`skatt_figures`, `moms_balances`, `unclosed_result`, `undisposed_result`)
+  are shared by the checks and the cards, so a posted entry turns its check
+  green.
 - **Company details are saved by a human's press, not by the agent.** The
   bankgiro, plusgiro and VAT number are printed on every issued invoice. The
   agent proposes them as a decision card (`foresla_bolagsinformation`,

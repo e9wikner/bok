@@ -36,6 +36,7 @@ SYSTEM_INSTRUCTION_FILES: List[tuple] = [
     ("02_bokforingsprocess.md", "Bokföringsprocess"),
     ("03_bokforingsinstruktion.md", "Bokföringsinstruktion"),
     ("04_sie4_import_och_rakenskapsar.md", "SIE4-import och räkenskapsår"),
+    ("05_bokslut.md", "Bokslut"),
 ]
 
 

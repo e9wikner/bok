@@ -57,16 +57,12 @@ class BokslutService:
         from services.arsredovisning import build_arsredovisning
         from services.bokslut_inputs import BokslutInputsService, schema
         from services.ink2_declaration import INK2DeclarationService
-        from services.sru_export import SRUExportService
-        from services.tax_adjustments import beraknad_bolagsskatt, kronor
         from services.vat_report import VatReportService
 
         fy = self._fiscal_year(fiscal_year_id)
         uppgifter, uppgifter_arvda = BokslutInputsService().resolve(fiscal_year_id)
 
-        sru = SRUExportService()
-        declaration = sru.calculate_sru_fields(fiscal_year_id)
-        tax = sru.tax_calculation
+        skatt, declaration, sru = self._skatt(fiscal_year_id)
         ink2 = INK2DeclarationService().build(fiscal_year_id)
 
         vat_service = VatReportService()
@@ -74,33 +70,6 @@ class BokslutService:
             vat_service.preview_for_dates(fy.start_date, fy.end_date)
         )
         ar = build_arsredovisning(fiscal_year_id)
-
-        overskott = declaration.get_field_value("7670")
-        underskott = declaration.get_field_value("7770")
-        bokford_skatt = kronor(self._movement(fiscal_year_id, ((8910, 8919),)))
-        beraknad = beraknad_bolagsskatt(overskott)
-        # 8811 debiteras vid avsättning: rörelsen (debet minus kredit) är
-        # avsättningen som ett positivt belopp. Taket räknas på överskottet
-        # före årets avsättning, som redan är avdragen i 7670.
-        avsatt = kronor(self._movement(fiscal_year_id, ((8811, 8811),)))
-        max_avsattning = max(0, (overskott + avsatt) * 25 // 100)
-
-        skatt = {
-            "overskott": overskott,
-            "underskott": underskott,
-            "underlag": (overskott // 100) * 100,
-            "beraknad_skatt": beraknad,
-            "bokford_skatt": bokford_skatt,
-            "differens": bokford_skatt - beraknad,
-            "slr_procent": None if tax.slr_percent is None else float(tax.slr_percent),
-            "slr_kalla": tax.slr_source,
-            "justeringar": [a.as_dict() for a in tax.adjustments.values()],
-            "periodiseringsfonder": [f.as_dict() for f in tax.fonder],
-            "max_avsattning_periodiseringsfond": max_avsattning,
-            "bokford_avsattning": avsatt,
-            "ej_avdragsgilla_konton": tax.ej_avdragsgilla_konton,
-            "skattefria_konton": tax.skattefria_konton,
-        }
 
         kontroller = self._kontroller(
             fiscal_year_id, fy, declaration, sru, vat, ar, skatt
@@ -186,6 +155,77 @@ class BokslutService:
             },
         ]
 
+    # ── Siffrorna bakom bokslutsposterna ───────────────────────────────────
+    #
+    # Kontrollerna och förslagen (services/bokslut_entries.py) läser samma
+    # siffror, så att en postad bokslutspost alltid gör sin kontroll grön.
+
+    def _skatt(self, fiscal_year_id: str):
+        """(skatt, deklarationen, SRU-tjänsten) för året."""
+        from services.sru_export import SRUExportService
+        from services.tax_adjustments import beraknad_bolagsskatt, kronor
+
+        sru = SRUExportService()
+        declaration = sru.calculate_sru_fields(fiscal_year_id)
+        tax = sru.tax_calculation
+
+        overskott = declaration.get_field_value("7670")
+        underskott = declaration.get_field_value("7770")
+        bokford_skatt = kronor(self._movement(fiscal_year_id, ((8910, 8919),)))
+        beraknad = beraknad_bolagsskatt(overskott)
+        # 8811 debiteras vid avsättning: rörelsen (debet minus kredit) är
+        # avsättningen som ett positivt belopp. Taket räknas på överskottet
+        # före årets avsättning, som redan är avdragen i 7670.
+        avsatt = kronor(self._movement(fiscal_year_id, ((8811, 8811),)))
+        max_avsattning = max(0, (overskott + avsatt) * 25 // 100)
+
+        skatt = {
+            "overskott": overskott,
+            "underskott": underskott,
+            "underlag": (overskott // 100) * 100,
+            "beraknad_skatt": beraknad,
+            "bokford_skatt": bokford_skatt,
+            "differens": bokford_skatt - beraknad,
+            "slr_procent": None if tax.slr_percent is None else float(tax.slr_percent),
+            "slr_kalla": tax.slr_source,
+            "justeringar": [a.as_dict() for a in tax.adjustments.values()],
+            "periodiseringsfonder": [f.as_dict() for f in tax.fonder],
+            "max_avsattning_periodiseringsfond": max_avsattning,
+            "bokford_avsattning": avsatt,
+            "ej_avdragsgilla_konton": tax.ej_avdragsgilla_konton,
+            "skattefria_konton": tax.skattefria_konton,
+        }
+        return skatt, declaration, sru
+
+    def skatt_figures(self, fiscal_year_id: str) -> Dict[str, Any]:
+        """Skatteberäkningen: överskott, beräknad och bokförd skatt (kronor),
+        och periodiseringsfondens tak."""
+        return self._skatt(fiscal_year_id)[0]
+
+    def moms_balances(self, fiscal_year_id: str) -> Dict[str, int]:
+        """Utgående saldo (öre, debet positivt) per momskonto 2610–2649 som
+        inte är noll: det som momsavstämningen för till 2650."""
+        return {
+            c: v
+            for c, v in sorted(self._closing(fiscal_year_id).items())
+            if c.isdigit() and 2610 <= int(c) <= 2649 and v
+        }
+
+    def unclosed_result(self, fiscal_year_id: str) -> int:
+        """Det som ligger kvar på resultatkontona 3000–8999 (öre, vinst
+        positivt): årets resultat som inte är bokfört mot 2099."""
+        return -self._movement(fiscal_year_id, ((3000, 8999),))
+
+    def undisposed_result(self, fiscal_year_id: str) -> int:
+        """Förra årets resultat som ligger kvar på 2099 (öre, vinst positivt),
+        bortsett från årets eget resultat. Noll utan ingående saldo."""
+        from services.opening_balance import OpeningBalanceService
+
+        ib = OpeningBalanceService().balances(fiscal_year_id).get("2099", 0)
+        if not ib:
+            return 0
+        return -(ib + self._movement(fiscal_year_id, ((2099, 2099), (8999, 8999))))
+
     # ── Kontroller ─────────────────────────────────────────────────────────
 
     def _movement(self, fiscal_year_id: str, ranges) -> int:
@@ -223,22 +263,23 @@ class BokslutService:
         from services.opening_balance import OpeningBalanceService
         from services.tax_adjustments import kronor
 
-        ib = OpeningBalanceService().balances(fiscal_year_id).get("2099", 0)
-        if not ib:
+        if not OpeningBalanceService().balances(fiscal_year_id).get("2099", 0):
             return []
-        kvar = ib + self._movement(fiscal_year_id, ((2099, 2099), (8999, 8999)))
+        kvar = self.undisposed_result(fiscal_year_id)
         if kvar == 0:
             return [_kontroll("disposition", OK, "Förra årets resultat är disponerat")]
-        belopp = kronor(-kvar)
+        belopp = kronor(kvar)
         slag = "vinst" if belopp >= 0 else "förlust"
         return [
             _kontroll(
                 "disposition",
                 VARNING,
                 "Förra årets resultat är inte disponerat",
-                f"{abs(belopp)} kr ({slag}) ligger kvar på 2099 Årets resultat. Bokför "
-                "årsstämmans beslut: 2099 mot 2091 Balanserad vinst eller förlust, och "
-                "en beslutad utdelning mot 2898 Outtagen vinstutdelning.",
+                f"{abs(belopp)} kr ({slag}) ligger kvar på 2099 Årets resultat. När "
+                "årsstämmans datum och utdelning är angivna för förra året lägger "
+                "agenten fram dispositionen i tråden (foresla_bokslutsposter): 2099 "
+                "mot 2091 Balanserad vinst eller förlust och 2898 Outtagen "
+                "vinstutdelning.",
             )
         ]
 
@@ -315,7 +356,7 @@ class BokslutService:
         out.extend(self.disposition_checks(fiscal_year_id))
         out.extend(self._bank_checks(fy))
 
-        unclosed = -self._movement(fiscal_year_id, ((3000, 8999),))
+        unclosed = self.unclosed_result(fiscal_year_id)
         out.append(
             _kontroll("resultat", OK, "Årets resultat är bokfört mot 2099")
             if unclosed == 0
@@ -323,14 +364,13 @@ class BokslutService:
                 "resultat",
                 bokslut_niva,
                 "Årets resultat är inte bokfört",
-                f"{kronor(unclosed)} kr ligger kvar på resultatkontona. Bokför "
-                "årets resultat (8999 mot 2099) när skatten är bokförd.",
+                f"{kronor(unclosed)} kr ligger kvar på resultatkontona. Årets "
+                "resultat (8999 mot 2099) bokförs sist, när skatten är bokförd: be "
+                "agenten lägga fram bokslutsposterna i tråden.",
             )
         )
 
-        moms_saldo = sum(
-            v for c, v in closing.items() if c.isdigit() and 2610 <= int(c) <= 2649
-        )
+        moms_saldo = sum(self.moms_balances(fiscal_year_id).values())
         ruta49 = vat["skv_4700"]["ruta_49_moms_att_betala"]
         if moms_saldo:
             out.append(
@@ -338,8 +378,10 @@ class BokslutService:
                     "momsavstamning",
                     bokslut_niva,
                     "Momsavstämningen är inte bokförd",
-                    f"Momskontona 2610–2649 har {kronor(-moms_saldo)} kr kvar. Bokför "
-                    f"avstämningen mot 2650 ({ruta49} kr att betala enligt ruta 49).",
+                    f"Momskontona 2610–2649 har {kronor(-moms_saldo)} kr kvar "
+                    f"({ruta49} kr att betala enligt ruta 49). Avstämningen mot "
+                    "2650 är den första bokslutsposten: be agenten lägga fram "
+                    "bokslutsposterna i tråden.",
                 )
             )
         else:
@@ -366,7 +408,8 @@ class BokslutService:
                     bokslut_niva,
                     "Bolagsskatten är inte bokförd",
                     f"Beräknad skatt är {skatt['beraknad_skatt']} kr (20,6 % av "
-                    f"{skatt['underlag']} kr). Bokför den på 8910 mot 2512.",
+                    f"{skatt['underlag']} kr), 8910 mot 2512. Agenten lägger fram "
+                    "den i tråden när momsen och periodiseringsfonden är klara.",
                 )
             )
         elif abs(diff_skatt) > 0:
