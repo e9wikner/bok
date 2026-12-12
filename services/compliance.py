@@ -125,30 +125,6 @@ class ComplianceService:
         rows = db.execute(sql, tuple(params)).fetchall()
         return [self._row_to_issue(r) for r in rows]
 
-    def acknowledge_issue(self, issue_id: str) -> None:
-        """Mark an issue as acknowledged."""
-        db.execute(
-            "UPDATE compliance_checks SET status = 'acknowledged' WHERE id = ?",
-            (issue_id,),
-        )
-        db.commit()
-
-    def resolve_issue(self, issue_id: str, resolved_by: str = "system") -> None:
-        """Mark an issue as resolved."""
-        db.execute(
-            "UPDATE compliance_checks SET status = 'resolved', resolved_at = ?, resolved_by = ? WHERE id = ?",
-            (datetime.now().isoformat(), resolved_by, issue_id),
-        )
-        db.commit()
-
-    def mark_false_positive(self, issue_id: str) -> None:
-        """Mark an issue as false positive."""
-        db.execute(
-            "UPDATE compliance_checks SET status = 'false_positive', resolved_at = ? WHERE id = ?",
-            (datetime.now().isoformat(), issue_id),
-        )
-        db.commit()
-
     # --- Individual checks ---
 
     def _check_booking_timeliness(self) -> List[ComplianceIssue]:
@@ -510,7 +486,10 @@ class ComplianceService:
     def _issue_exists(
         self, check_type: str, entity_type: Optional[str], entity_id: Optional[str]
     ) -> Optional[str]:
-        """The id of the open or acknowledged issue for this check, if any."""
+        """The id of the open or acknowledged issue for this check, if any.
+
+        Nothing acknowledges an issue any more; the status is read because
+        rows acknowledged through the removed route may still be stored."""
         sql = "SELECT id FROM compliance_checks WHERE check_type = ? AND status IN ('open', 'acknowledged')"
         params = [check_type]
 
