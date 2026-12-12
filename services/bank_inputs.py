@@ -13,7 +13,7 @@ from domain.types import AccountType, BankInputStatus
 from domain.validation import ValidationError
 from repositories.account_repo import AccountRepository
 from repositories.bank_input_repo import BankInputRepository
-from services.bank_integration import BankConnection, BankIntegrationService
+from services.bank_integration import BankIntegrationService
 
 # Only balance-sheet accounts can hold an account statement. Booking imported
 # transactions against e.g. a revenue account is always a mistake, and a folder
@@ -259,21 +259,6 @@ class BankInputService:
             "Could not tell which account the statement belongs to",
             "Ta med kontokoden i filnamnet, till exempel '1930 kontoutdrag.csv'",
         )
-
-    def statement_account_connections(self) -> list[BankConnection]:
-        """Chart-of-accounts options that can legitimately hold a statement."""
-        return [
-            BankConnection(
-                id=f"{ACCOUNT_REFERENCE_PREFIX}{account.code}",
-                provider="manual",
-                bank_name=account.name,
-                account_number=account.code,
-                currency="SEK",
-                status="active",
-            )
-            for account in AccountRepository.list_all(active_only=True)
-            if is_statement_account(account)
-        ]
 
     def get_bank_input(self, bank_input_id: str) -> BankInput:
         bank_input = self.inputs.get_bank_input(bank_input_id)

@@ -20,7 +20,7 @@ from services.bank_inputs import (
     BankTransactionNotFoundError,
     DuplicateBankInputError,
 )
-from services.bank_integration import BankConnection, BankIntegrationService
+from services.bank_integration import BankIntegrationService
 
 router = APIRouter(prefix="/api/v1/bank-inputs", tags=["bank-inputs"])
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -64,35 +64,6 @@ async def upload_bank_input(
         }
     except BankInputError as exc:
         raise _http_error(exc) from exc
-
-
-@router.get("/connections", response_model=dict)
-async def list_bank_input_connections(
-    include_inactive: bool = False,
-    actor: str = Depends(get_current_actor),
-):
-    """List bank account options for bank CSV upload."""
-    connections = BankIntegrationService().get_connections()
-    if not include_inactive:
-        connections = [conn for conn in connections if conn.status == "active"]
-
-    connections = _merge_manual_account_options(connections)
-
-    return {
-        "items": [
-            {
-                "id": conn.id,
-                "provider": conn.provider,
-                "bank_name": conn.bank_name,
-                "display_name": _connection_display_name(conn),
-                "account_number": conn.account_number,
-                "iban": conn.iban,
-                "currency": conn.currency,
-                "status": conn.status,
-            }
-            for conn in connections
-        ]
-    }
 
 
 @router.get("/{bank_input_id}", response_model=dict)
@@ -267,29 +238,3 @@ def _http_error(exc: BankInputError) -> HTTPException:
         status_code=status_code,
         detail={"error": exc.message, "code": exc.code, "details": exc.details},
     )
-
-
-def _connection_display_name(conn) -> str:
-    identifier = conn.account_number or conn.iban
-    if identifier:
-        return f"{identifier} - {conn.bank_name}"
-    return conn.bank_name
-
-
-def _merge_manual_account_options(
-    connections: list[BankConnection],
-) -> list[BankConnection]:
-    """Add chart-of-accounts options without duplicating live connections."""
-    seen_account_numbers = {
-        conn.account_number for conn in connections if conn.account_number
-    }
-    connections.extend(
-        manual_connection
-        for manual_connection in _manual_account_connections()
-        if manual_connection.account_number not in seen_account_numbers
-    )
-    return connections
-
-
-def _manual_account_connections() -> list[BankConnection]:
-    return BankInputService().statement_account_connections()

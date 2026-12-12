@@ -1,12 +1,10 @@
-"""Bank integration service - connects to Open Banking (Tink) for transaction import.
+"""Bank connections and statement transaction import.
 
-This service handles:
-1. Bank connection management (connect, disconnect, status)
-2. Transaction synchronization (fetch new transactions)
-3. Transaction deduplication
-
-For production: Use Tink API (https://docs.tink.com/)
-For development: Supports manual CSV import and mock data
+A connection is the account a statement belongs to. One is created per
+account the first time a statement for it is imported
+(`BankInputService.resolve_connection_reference`); statements arrive as CSV
+files, never from a bank API. This service also parses and deduplicates the
+transactions.
 """
 
 import csv
@@ -83,31 +81,17 @@ class BankIntegrationService:
         provider: str,
         bank_name: str,
         account_number: Optional[str] = None,
-        iban: Optional[str] = None,
         currency: str = "SEK",
-        sync_from_date: Optional[date] = None,
     ) -> BankConnection:
-        """Register a new bank connection.
-
-        In production, this would initiate OAuth flow with Tink/Plaid.
-        For now, creates a connection record for manual import.
-        """
+        """Register the connection that statements for one account import into."""
         conn_id = str(uuid.uuid4())
 
         with db.transaction():
             db.execute(
                 """INSERT INTO bank_connections
-                   (id, provider, bank_name, account_number, iban, currency, status, sync_from_date)
-                   VALUES (?, ?, ?, ?, ?, ?, 'active', ?)""",
-                (
-                    conn_id,
-                    provider,
-                    bank_name,
-                    account_number,
-                    iban,
-                    currency,
-                    sync_from_date.isoformat() if sync_from_date else None,
-                ),
+                   (id, provider, bank_name, account_number, currency, status)
+                   VALUES (?, ?, ?, ?, ?, 'active')""",
+                (conn_id, provider, bank_name, account_number, currency),
             )
 
         return BankConnection(
@@ -115,10 +99,8 @@ class BankIntegrationService:
             provider=provider,
             bank_name=bank_name,
             account_number=account_number,
-            iban=iban,
             currency=currency,
             status="active",
-            sync_from_date=sync_from_date,
         )
 
     def get_connections(self) -> List[BankConnection]:
