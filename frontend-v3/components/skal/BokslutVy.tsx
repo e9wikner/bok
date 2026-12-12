@@ -21,6 +21,7 @@ import {
   justeringsText,
   kronor,
 } from "@/lib/skal/bokslut";
+import { KONTOPLAN_NYCKEL, kontoplanApi } from "@/lib/skal/kontoplan";
 import type { LasData } from "@/lib/skal/las";
 import { lageFarg } from "@/lib/skal/lage";
 import { type BokslutDel, sidan } from "@/lib/skal/vyer";
@@ -166,17 +167,56 @@ function ParKolumner({ par, summa }: { par: Par; summa?: boolean }) {
   );
 }
 
+/**
+ * Ett kontonummer som visar kontonamnet direkt när musen är över det (eller
+ * när det fått fokus, ett tryck på mobilen). Utan namn är det bara numret.
+ */
+function KontoNr({ nr, namn }: { nr: string; namn?: string }) {
+  if (!namn) return <>{nr}</>;
+  return (
+    <span
+      tabIndex={0}
+      aria-label={`${nr} ${namn}`}
+      className="group relative underline decoration-dotted underline-offset-2 outline-none"
+    >
+      {nr}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-0 z-20 mb-1 hidden whitespace-nowrap rounded-md bg-bok-text px-2 py-[3px] font-sans text-[12px] text-bok-yta shadow group-hover:block group-focus:block"
+      >
+        {namn}
+      </span>
+    </span>
+  );
+}
+
+/** Kontonamnen ur kontoplanen, för nummer som bara står i en text. */
+function useKontonamn(): Map<string, string> {
+  const { data } = useQuery({ queryKey: KONTOPLAN_NYCKEL, queryFn: kontoplanApi.lista, staleTime: 10 * 60 * 1000 });
+  return new Map((data ?? []).map((k) => [k.code, k.name]));
+}
+
+/** En text där varje kontonummer (fyra siffror) som finns i kontoplanen får sitt namn vid musen. */
+function MedKontonamn({ text }: { text: string }) {
+  const namn = useKontonamn();
+  return (
+    <>
+      {text.split(/(\b\d{4}\b)/).map((del, i) =>
+        i % 2 === 1 ? <KontoNr key={i} nr={del} namn={namn.get(del)} /> : <Fragment key={i}>{del}</Fragment>
+      )}
+    </>
+  );
+}
+
 /** Konton med belopp, "1930 1 000 kr · 2610 250 kr"; kontonamnet visas när musen är över numret. */
 function KontoBelopp({ konton }: { konton: { konto: string; namn: string; belopp: number }[] }) {
+  const kontoplan = useKontonamn();
   return (
     <>
       {konton.map((k, i) => (
         <Fragment key={`${k.konto}-${i}`}>
           {i > 0 && " · "}
-          <span title={k.namn || undefined} className={k.namn ? "cursor-help" : undefined}>
-            {k.konto}
-          </span>{" "}
-          {kronor(k.belopp)}
+          <KontoNr nr={k.konto} namn={k.namn || kontoplan.get(k.konto)} /> {kronor(k.belopp)}
         </Fragment>
       ))}
     </>
@@ -357,7 +397,7 @@ function Ink2Flik({ b }: { b: Bokslut }) {
         <Rad
           key={j.code}
           titel={`${j.row} ${j.label}`}
-          meta={justeringsText(j)}
+          meta={<MedKontonamn text={justeringsText(j)} />}
           hoger={kronor(j.value)}
           ton={j.override !== null && j.override !== j.calculated ? "vantar" : undefined}
         />
