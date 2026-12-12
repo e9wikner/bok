@@ -89,6 +89,15 @@ def after_posting(voucher_id: str, actor: str) -> None:
             DraftService().on_posted(voucher, actor=actor)
     except Exception:
         logger.exception("Receipt for posted voucher %s failed", voucher_id)
+    try:
+        # A closing entry: the next one is laid out (issue #72).
+        from services.bokslut_entries import BokslutEntryService
+
+        voucher = LedgerService().vouchers.get(voucher_id)
+        if voucher is not None and voucher.status.value == "posted":
+            BokslutEntryService().on_posted(voucher, actor=actor)
+    except Exception:
+        logger.exception("Next closing entry after %s failed", voucher_id)
     run_statement_match_after_posting()
 
 

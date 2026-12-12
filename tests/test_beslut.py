@@ -1695,7 +1695,7 @@ class TestBeOmBeslutIsLastInAgentToolDefinitions:
     def test_case_25_be_om_beslut_is_tenth_and_the_first_nine_are_unchanged(self):
         names = [tool["name"] for tool in AGENT_TOOL_DEFINITIONS]
 
-        assert len(names) == 38
+        assert len(names) == 43
         assert names[:9] == self._EXPECTED_FIRST_NINE
         assert names[9] == "be_om_beslut"
         assert names[10:] == [
@@ -1727,6 +1727,11 @@ class TestBeOmBeslutIsLastInAgentToolDefinitions:
             "foresla_avtalsbokforing",
             "uppdatera_instruktioner",
             "skapa_konto",
+            "las_resultatrakning",
+            "las_balansrakning",
+            "las_saldon",
+            "las_bokslut",
+            "foresla_bokslutsposter",
         ]
 
 

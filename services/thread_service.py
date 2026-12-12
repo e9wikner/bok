@@ -138,6 +138,11 @@ _TRACE_LABELS = {
     "foresla_avtalsbokforing": "fråga om avtalets transaktioner",
     "uppdatera_instruktioner": "instruktionerna uppdaterade",
     "skapa_konto": "konto upplagt",
+    "las_resultatrakning": "resultaträkningen läst",
+    "las_balansrakning": "balansräkningen läst",
+    "las_saldon": "saldona lästa",
+    "las_bokslut": "bokslutet läst",
+    "foresla_bokslutsposter": "bokslutspost framlagd",
 }
 
 

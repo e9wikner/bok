@@ -56,6 +56,12 @@ def _reimbursement():
     return ReimbursementCheckService
 
 
+def _bokslut_entry():
+    from services.bokslut_entries import BokslutEntryService
+
+    return BokslutEntryService
+
+
 def _agreement():
     from services.agreement_booking import AgreementBookingService
 
@@ -79,6 +85,9 @@ _CARDS = (
     # `foresla_avtalsbokforing`: a yes puts the underlag back in the queue,
     # the standing yes also approves it for the fiscal year.
     _Card(_agreement, "an agreement booking is approved by a logged-in user"),
+    # `foresla_bokslutsposter`: the periodiseringsfond choice lays out the
+    # set-aside or goes on to the tax.
+    _Card(_bokslut_entry, "a closing choice is made by a logged-in user"),
 )
 
 

@@ -2437,6 +2437,178 @@ def _run_foresla_avtalsbokforing(
     )
 
 
+class LasResultatrakningArgs(BaseModel):
+    """Läs resultaträkningen för ett räkenskapsår, ett kalenderår eller en
+    månad i dem."""
+
+    fiscal_year_id: Optional[str] = Field(
+        None, description="Räkenskapsåret; utan det kalenderåret i year"
+    )
+    year: Optional[int] = Field(None, description="Kalenderår, utan fiscal_year_id")
+    month: Optional[int] = Field(None, ge=1, le=12, description="En månad i året")
+
+
+class LasBalansrakningArgs(BaseModel):
+    """Läs balansräkningen: ingående balans, årets förändring och utgående."""
+
+    fiscal_year_id: Optional[str] = Field(
+        None, description="Räkenskapsåret; utan det kalenderåret i year"
+    )
+    year: Optional[int] = None
+    as_of_date: Optional[str] = Field(None, description="ÅÅÅÅ-MM-DD")
+
+
+class LasSaldonArgs(BaseModel):
+    """Läs saldot per konto under ett räkenskapsår."""
+
+    fiscal_year_id: str
+    konton: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Konton eller kontoprefix, t.ex. ['1930', '26']; tomt ger alla "
+            "konton med saldo eller rörelse"
+        ),
+    )
+
+
+class LasBokslutArgs(BaseModel):
+    """Läs bokslutspaketet för ett räkenskapsår."""
+
+    fiscal_year_id: str
+
+
+class ForeslaBokslutsposterArgs(BaseModel):
+    """Lägg fram nästa bokslutspost i Bokslutets tråd."""
+
+    fiscal_year_id: str
+
+
+def _run_las_resultatrakning(
+    args: LasResultatrakningArgs,
+    *,
+    actor: str,
+    capabilities: LLMCapabilities,
+    idempotency_key: Optional[str] = None,
+    tool_context: Optional[Mapping[str, Any]] = None,
+) -> dict:
+    from services.reports import ReportService
+
+    return ReportService().income_statement(
+        fiscal_year_id=args.fiscal_year_id, year=args.year, month=args.month
+    )
+
+
+def _run_las_balansrakning(
+    args: LasBalansrakningArgs,
+    *,
+    actor: str,
+    capabilities: LLMCapabilities,
+    idempotency_key: Optional[str] = None,
+    tool_context: Optional[Mapping[str, Any]] = None,
+) -> dict:
+    from services.reports import ReportService
+
+    return ReportService().balance_sheet(
+        fiscal_year_id=args.fiscal_year_id, year=args.year, as_of_date=args.as_of_date
+    )
+
+
+def _run_las_saldon(
+    args: LasSaldonArgs,
+    *,
+    actor: str,
+    capabilities: LLMCapabilities,
+    idempotency_key: Optional[str] = None,
+    tool_context: Optional[Mapping[str, Any]] = None,
+) -> dict:
+    """IB from `OpeningBalanceService` (IB is not a voucher), the movement
+    from the year's posted vouchers, UB their sum. Öre, debit positive."""
+    from repositories.opening_balance_repo import OpeningBalanceRepository
+    from services.opening_balance import OpeningBalanceService
+
+    fiscal_year = PeriodRepository.get_fiscal_year(args.fiscal_year_id)
+    if fiscal_year is None:
+        raise ValidationError(
+            code="fiscal_year_not_found",
+            message="No such fiscal year",
+            details=f"fiscal_year_id={args.fiscal_year_id}",
+        )
+    opening = OpeningBalanceService().balances(fiscal_year.id)
+    movements = OpeningBalanceRepository.movements(fiscal_year.id)
+    names = {
+        code: account.name
+        for code, account in AccountRepository.get_all_as_dict(
+            active_only=False
+        ).items()
+    }
+    items = []
+    for code in sorted(set(opening) | set(movements)):
+        if args.konton and not any(code.startswith(k) for k in args.konton):
+            continue
+        ib, change = opening.get(code, 0), movements.get(code, 0)
+        if not (ib or change):
+            continue
+        items.append(
+            {
+                "account": code,
+                "name": names.get(code, ""),
+                "opening_balance": ib,
+                "change": change,
+                "closing_balance": ib + change,
+            }
+        )
+    return {
+        "fiscal_year_id": fiscal_year.id,
+        "unit": "öre, debet positivt",
+        "items": items,
+    }
+
+
+def _run_las_bokslut(
+    args: LasBokslutArgs,
+    *,
+    actor: str,
+    capabilities: LLMCapabilities,
+    idempotency_key: Optional[str] = None,
+    tool_context: Optional[Mapping[str, Any]] = None,
+) -> dict:
+    """`GET /bokslut/{id}`'s checks, tax and VAT -- not the annual report or
+    the downloads -- and which closing entries remain."""
+    from services.bokslut import BokslutService
+    from services.bokslut_entries import BokslutEntryService
+
+    overview = BokslutService().overview(args.fiscal_year_id)
+    remaining, waiting = BokslutEntryService().remaining(args.fiscal_year_id)
+    return {
+        "fiscal_year": overview["fiscal_year"],
+        "kontroller": overview["kontroller"],
+        "skatt": overview["skatt"],
+        "moms": overview["moms"],
+        "bokslutsposter": {"aterstar": remaining, "vantar": waiting},
+    }
+
+
+def _run_foresla_bokslutsposter(
+    args: ForeslaBokslutsposterArgs,
+    *,
+    actor: str,
+    capabilities: LLMCapabilities,
+    idempotency_key: Optional[str] = None,
+    tool_context: Optional[Mapping[str, Any]] = None,
+) -> dict:
+    """Not terminal. Thread only: the cards are for the human in the
+    conversation. The server picks the entry and its amounts."""
+    if (tool_context or {}).get("thread") is None:
+        raise ValidationError(
+            code="bokslut_requires_thread",
+            message="foresla_bokslutsposter can only be called from a thread turn",
+            details="The closing entries are cards for a human to post.",
+        )
+    from services.bokslut_entries import BokslutEntryService
+
+    return BokslutEntryService().propose_next(args.fiscal_year_id, actor=actor)
+
+
 _ToolHandler = Callable[..., Any]
 
 _TOOL_SPECS: tuple[tuple[str, str, type[BaseModel], _ToolHandler], ...] = (
@@ -2843,6 +3015,53 @@ _TOOL_SPECS: tuple[tuple[str, str, type[BaseModel], _ToolHandler], ...] = (
         SkapaKontoArgs,
         _run_skapa_konto,
     ),
+    (
+        "las_resultatrakning",
+        "Läs resultaträkningen för ett räkenskapsår, ett kalenderår eller en "
+        "månad: intäkter, kostnader, finansiella poster och resultat, med "
+        "belopp per konto. Belopp i öre. Svarar på 'vad är resultatet "
+        "hittills?' -- summera aldrig verifikationerna själv. Skrivskyddat.",
+        LasResultatrakningArgs,
+        _run_las_resultatrakning,
+    ),
+    (
+        "las_balansrakning",
+        "Läs balansräkningen: tillgångar, eget kapital och skulder med "
+        "ingående balans, förändring och utgående balans, per konto. Belopp i "
+        "öre. Resultat som inte är bokfört mot 2099 står i unbooked_result. "
+        "Skrivskyddat.",
+        LasBalansrakningArgs,
+        _run_las_balansrakning,
+    ),
+    (
+        "las_saldon",
+        "Läs saldot per konto under ett räkenskapsår: ingående balans, årets "
+        "rörelse och utgående balans, i öre med debet positivt. Filtrera med "
+        "konton eller kontoprefix. Skrivskyddat.",
+        LasSaldonArgs,
+        _run_las_saldon,
+    ),
+    (
+        "las_bokslut",
+        "Läs bokslutspaketet för ett räkenskapsår: kontrollerna, "
+        "skatteberäkningen, momsdeklarationen och vilka bokslutsposter som "
+        "återstår. Skrivskyddat.",
+        LasBokslutArgs,
+        _run_las_bokslut,
+    ),
+    (
+        "foresla_bokslutsposter",
+        "Lägg fram nästa bokslutspost i Bokslutets tråd: momsavräkningen, "
+        "periodiseringsfonden (ett val), skatten och sist årets resultat; "
+        "dispositionen av förra årets resultat när årsstämmans datum är "
+        "angivet. Servern väljer posten och räknar beloppen ur bokslutets "
+        "kontroller; du anger bara räkenskapsåret. En post i taget: när "
+        "användaren har postat den lägger servern fram nästa. Användaren "
+        "postar med ett tryck. Bokför aldrig bokslutsposterna själv med "
+        "posta_verifikation eller foresla_verifikation. Bara i ett samtal.",
+        ForeslaBokslutsposterArgs,
+        _run_foresla_bokslutsposter,
+    ),
 )
 
 #: Anthropic tool-definition shape: {"name", "description", "input_schema"}.
@@ -2863,7 +3082,16 @@ AGENT_TOOL_DEFINITIONS: list[dict] = [
 #: history is for revising the instructions, which a thread can still do.
 #: Offered, these cost a document pass 50-70k input tokens per item.
 HISTORY_READ_TOOLS: frozenset[str] = frozenset(
-    {"las_verifikationer", "las_perioder", "las_kontoplan", "las_korrigeringar"}
+    {
+        "las_verifikationer",
+        "las_perioder",
+        "las_kontoplan",
+        "las_korrigeringar",
+        "las_resultatrakning",
+        "las_balansrakning",
+        "las_saldon",
+        "las_bokslut",
+    }
 )
 
 #: `AGENT_TOOL_DEFINITIONS` without `HISTORY_READ_TOOLS`, same order.
@@ -2887,8 +3115,10 @@ def execute_tool(
     tool_context: Optional[Mapping[str, Any]] = None,
 ) -> Any:
     """Validate and run one model-requested tool call -- one of the
-    thirty-eight tools in ``_TOOL_SPECS``, the last of them
-    ``skapa_konto`` (the thirty-seventh ``uppdatera_instruktioner``, the thirty-sixth ``foresla_avtalsbokforing``, the thirty-fifth ``foresla_utlaggskontroll``,
+    forty-three tools in ``_TOOL_SPECS``, the last of them
+    ``foresla_bokslutsposter`` (the thirty-ninth to forty-second the read
+    tools ``las_resultatrakning``, ``las_balansrakning``, ``las_saldon`` and
+    ``las_bokslut``, the thirty-eighth ``skapa_konto``, the thirty-seventh ``uppdatera_instruktioner``, the thirty-sixth ``foresla_avtalsbokforing``, the thirty-fifth ``foresla_utlaggskontroll``,
     the thirty-third and thirty-fourth
     ``hamta_valutakurs`` and ``kontrollera_utlagg``, the thirty-second
     ``foresla_delat_underlag``, the thirty-first ``bokfor_agi``,

@@ -697,3 +697,22 @@ class PayrollBookingProposal:
     voucher_date: Optional[date] = None
     resolved_at: Optional[datetime] = None
     resolved_by: Optional[str] = None
+
+
+@dataclass
+class BokslutEntry:
+    """A closing entry laid out as a card in the Bokslut thread
+    (`foresla_bokslutsposter`, migration 058): a draft (`voucher_id`) or the
+    periodiseringsfond choice (`decision_id`, its set-aside option and the
+    amount the card showed). Append-only: whether it is still pending is
+    read from the draft or the decision."""
+
+    id: str
+    fiscal_year_id: str
+    kind: str
+    created_by: str
+    created_at: datetime
+    voucher_id: Optional[str] = None
+    decision_id: Optional[str] = None
+    set_aside_option_id: Optional[str] = None
+    amount_ore: Optional[int] = None

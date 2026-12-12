@@ -14,6 +14,7 @@ from api.deps import (
     get_human_actor,
     get_idempotency_key,
     get_ledger_service,
+    verify_api_key,
 )
 from api.schemas import (
     ApproveCorrectionNoteRequest,
@@ -299,6 +300,7 @@ async def post_voucher(
     ledger: LedgerService = Depends(get_ledger_service),
     actor: str = Depends(get_current_actor),
     idempotency_key: Optional[str] = Depends(get_idempotency_key),
+    bearer: str = Depends(verify_api_key),
 ):
     """
     Post voucher (make immutable - BFL varaktighet requirement).
@@ -312,6 +314,13 @@ async def post_voucher(
     pass validation and both write a `posted` audit row. Under a key the
     second is `request_in_flight` or a replay instead.
     """
+    from services.bokslut_entries import BokslutEntryService
+
+    if BokslutEntryService.requires_human_posting(voucher_id):
+        # A closing entry is posted by a logged-in human (issue #72); the
+        # name is what its underlag waiver records.
+        actor = await get_human_actor(bearer)
+
     idempotency = IdempotencyService()
     endpoint = _post_endpoint(voucher_id)
     replay = _begin_idempotent(idempotency, idempotency_key, endpoint, {}, actor)

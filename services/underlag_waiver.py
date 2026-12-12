@@ -42,11 +42,21 @@ class UnderlagWaiverError(Exception):
 
 class UnderlagWaiverService:
     def waive(
-        self, voucher_id: str, *, reason: str, note: Optional[str], actor: str
+        self,
+        voucher_id: str,
+        *,
+        reason: str,
+        note: Optional[str],
+        actor: str,
+        _commit: bool = True,
     ) -> UnderlagWaiver:
         """Approve *voucher_id* without underlag. A second press with the same
         reason is a replay and returns the current waiver; another reason is
-        a conflict -- revoke first."""
+        a conflict -- revoke first.
+
+        With `_commit=False` (a closing entry's posting,
+        `services/bokslut_entries.py`) the rows join the caller's transaction,
+        which commits or rolls back for them."""
         if reason not in REASONS:
             raise UnderlagWaiverError(
                 "invalid_reason", f"reason must be one of {', '.join(REASONS)}", 422
@@ -76,26 +86,35 @@ class UnderlagWaiverService:
             raise UnderlagWaiverError(
                 "not_missing_underlag", "The voucher already has its underlag"
             )
+        if not _commit:
+            return self._write(voucher_id, reason, note, actor)
         try:
-            waiver = UnderlagWaiverRepository.create(
-                voucher_id=voucher_id,
-                reason=reason,
-                note=note,
-                waived_by=actor,
-                _commit=False,
-            )
-            AuditRepository.log(
-                "voucher",
-                voucher_id,
-                AuditAction.UNDERLAG_WAIVED.value,
-                actor=actor,
-                payload={"waiver_id": waiver.id, "reason": reason, "note": note},
-                _commit=False,
-            )
+            waiver = self._write(voucher_id, reason, note, actor)
             db.commit()
         except Exception:
             db.rollback()
             raise
+        return waiver
+
+    @staticmethod
+    def _write(
+        voucher_id: str, reason: str, note: Optional[str], actor: str
+    ) -> UnderlagWaiver:
+        waiver = UnderlagWaiverRepository.create(
+            voucher_id=voucher_id,
+            reason=reason,
+            note=note,
+            waived_by=actor,
+            _commit=False,
+        )
+        AuditRepository.log(
+            "voucher",
+            voucher_id,
+            AuditAction.UNDERLAG_WAIVED.value,
+            actor=actor,
+            payload={"waiver_id": waiver.id, "reason": reason, "note": note},
+            _commit=False,
+        )
         return waiver
 
     def revoke(self, voucher_id: str, *, actor: str) -> Optional[UnderlagWaiver]:

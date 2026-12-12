@@ -1134,6 +1134,14 @@ _EXPECTED_TOOL_NAMES = [
     # The thirty-seventh: a lesson written to the company instructions.
     "uppdatera_instruktioner",
     "skapa_konto",
+    # The thirty-ninth to forty-third (issue #72): the reports, the balances
+    # and the bokslut package to read, and the closing entries laid out as
+    # cards for the human to post.
+    "las_resultatrakning",
+    "las_balansrakning",
+    "las_saldon",
+    "las_bokslut",
+    "foresla_bokslutsposter",
 ]
 
 #: Names that carry a forbidden fragment by design, and why it is not the
@@ -1315,6 +1323,7 @@ class TestAppendOnlyToolSurface:
             "foresla_avtalsbokforing",
             "uppdatera_instruktioner",
             "skapa_konto",
+            "foresla_bokslutsposter",
         }
         read_tool_names = set(_EXPECTED_TOOL_NAMES) - write_tool_names
         for tool in AGENT_TOOL_DEFINITIONS:
