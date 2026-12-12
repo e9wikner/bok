@@ -57,24 +57,3 @@ async def list_issues(
             for i in issues
         ],
     }
-
-
-@router.post("/issues/{issue_id}/acknowledge")
-async def acknowledge_issue(issue_id: str):
-    """Acknowledge a compliance issue (stops it from re-appearing in checks)."""
-    compliance_service.acknowledge_issue(issue_id)
-    return {"message": "Issue acknowledged", "id": issue_id}
-
-
-@router.post("/issues/{issue_id}/resolve")
-async def resolve_issue(issue_id: str, resolved_by: str = "user"):
-    """Mark a compliance issue as resolved."""
-    compliance_service.resolve_issue(issue_id, resolved_by=resolved_by)
-    return {"message": "Issue resolved", "id": issue_id}
-
-
-@router.post("/issues/{issue_id}/false-positive")
-async def mark_false_positive(issue_id: str):
-    """Mark a compliance issue as false positive."""
-    compliance_service.mark_false_positive(issue_id)
-    return {"message": "Issue marked as false positive", "id": issue_id}

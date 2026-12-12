@@ -136,54 +136,6 @@ class TestCompliance:
         issues = service.get_open_issues()
         assert isinstance(issues, list)
 
-    def test_acknowledge_and_resolve(self):
-        service = ComplianceService()
-
-        issue_id = str(uuid.uuid4())
-        db.execute(
-            """INSERT INTO compliance_checks
-               (id, check_type, severity, status, title, description)
-               VALUES (?, 'test', 'warning', 'open', 'Test issue', 'Test description')""",
-            (issue_id,),
-        )
-        db.commit()
-
-        service.acknowledge_issue(issue_id)
-        issues = service.get_open_issues()
-        assert not any(i.id == issue_id for i in issues)
-
-    def test_resolve_issue(self):
-        service = ComplianceService()
-
-        issue_id = str(uuid.uuid4())
-        db.execute(
-            """INSERT INTO compliance_checks
-               (id, check_type, severity, status, title, description)
-               VALUES (?, 'test2', 'error', 'open', 'Test 2', 'Desc 2')""",
-            (issue_id,),
-        )
-        db.commit()
-
-        service.resolve_issue(issue_id, resolved_by="test")
-        issues = service.get_open_issues()
-        assert not any(i.id == issue_id for i in issues)
-
-    def test_false_positive(self):
-        service = ComplianceService()
-
-        issue_id = str(uuid.uuid4())
-        db.execute(
-            """INSERT INTO compliance_checks
-               (id, check_type, severity, status, title, description)
-               VALUES (?, 'test3', 'info', 'open', 'FP test', 'FP desc')""",
-            (issue_id,),
-        )
-        db.commit()
-
-        service.mark_false_positive(issue_id)
-        issues = service.get_open_issues()
-        assert not any(i.id == issue_id for i in issues)
-
     def test_severity_filter(self):
         service = ComplianceService()
 

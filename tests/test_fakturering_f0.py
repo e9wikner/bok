@@ -845,7 +845,7 @@ def test_11c_vat_number_format_is_checked(test_db):
 # --- 12: decimalt antal och enhet (uppgift 4) -------------------------------
 
 
-def test_12_decimal_quantity_in_draft_and_preview(books, client, auth_headers):
+def test_12_decimal_quantity_in_draft(books, client, auth_headers):
     draft = InvoiceDraftService().create_draft(
         customer_name="Decimal Aktiebolag",
         invoice_date=date(2026, 7, 31),
@@ -888,40 +888,12 @@ def test_12_decimal_quantity_in_draft_and_preview(books, client, auth_headers):
     assert created.json()["amount_ex_vat"] == 862500
     assert created.json()["vat_amount"] == 215625
 
-    preview = client.post(
-        "/api/v1/invoices/preview",
-        headers=auth_headers,
-        json={
-            "rows": [
-                {
-                    "description": "Konsulttjänster",
-                    "quantity": 7.5,
-                    "unit_price": 115000,
-                    "vat_code": "MP1",
-                },
-                # round_half_even: 0,5 × 1,01 kr = 50,5 öre → 50 öre,
-                # 0,5 × 1,03 kr = 51,5 öre → 52 öre.
-                {
-                    "description": "Avrundning ned",
-                    "quantity": 0.5,
-                    "unit_price": 101,
-                    "vat_code": "MF",
-                },
-                {
-                    "description": "Avrundning upp",
-                    "quantity": 0.5,
-                    "unit_price": 103,
-                    "vat_code": "MF",
-                },
-            ]
-        },
-    )
-    assert preview.status_code == 200, preview.text
-    rows = preview.json()["rows"]
-    assert rows[0]["amount_ex_vat"] == 862500
-    assert rows[0]["vat_amount"] == 215625
-    assert rows[1]["amount_ex_vat"] == 50
-    assert rows[2]["amount_ex_vat"] == 52
+    # round_half_even: 0,5 × 1,01 kr = 50,5 öre → 50 öre,
+    # 0,5 × 1,03 kr = 51,5 öre → 52 öre.
+    from domain.invoice_validation import amount_ex_vat_from_centi
+
+    assert amount_ex_vat_from_centi(50, 101) == 50
+    assert amount_ex_vat_from_centi(50, 103) == 52
 
 
 def test_12b_vat_is_rounded_half_up_per_row(books, client, auth_headers):
@@ -936,23 +908,6 @@ def test_12b_vat_is_rounded_half_up_per_row(books, client, auth_headers):
     assert VATCalculator.calculate_vat(1002, "MF") == 0
     # En kreditrad speglar debetraden.
     assert VATCalculator.calculate_vat(-1002, "MP1") == -251
-
-    preview = client.post(
-        "/api/v1/invoices/preview",
-        headers=auth_headers,
-        json={
-            "rows": [
-                {
-                    "description": "Moms 250,5 öre",
-                    "quantity": 1,
-                    "unit_price": 1002,
-                    "vat_code": "MP1",
-                },
-            ]
-        },
-    )
-    assert preview.status_code == 200, preview.text
-    assert preview.json()["rows"][0]["vat_amount"] == 251
 
 
 # --- 13, 15: PDF:ens innehåll (uppgift 6) -----------------------------------

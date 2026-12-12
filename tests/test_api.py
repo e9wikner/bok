@@ -300,6 +300,25 @@ def test_every_route_but_the_public_ones_needs_the_bearer(client):
     assert let_through == PUBLIC_ROUTES
 
 
+#: Routes only the old pages used, removed in #81. They must not come back.
+REMOVED_ROUTES = {
+    ("POST", "/api/v1/invoices/preview"),
+    ("GET", "/api/v1/bank-inputs/connections"),
+    ("POST", "/api/v1/compliance/issues/{issue_id}/acknowledge"),
+    ("POST", "/api/v1/compliance/issues/{issue_id}/resolve"),
+    ("POST", "/api/v1/compliance/issues/{issue_id}/false-positive"),
+}
+
+
+def test_the_old_pages_routes_are_gone(client):
+    present = {
+        (method.upper(), path)
+        for path, operations in client.app.openapi()["paths"].items()
+        for method in operations
+    }
+    assert present & REMOVED_ROUTES == set()
+
+
 def test_post_voucher(client, auth_headers, period_id):
     """Test posting (finalizing) a voucher."""
     # Create

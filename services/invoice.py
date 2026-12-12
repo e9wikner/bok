@@ -10,10 +10,6 @@ from domain.invoice_validation import (
     InvoiceValidator,
     ValidationError,
     VATCalculator,
-    amount_ex_vat_from_centi,
-    normalize_delivery,
-    parse_quantity_centi,
-    quantity_from_centi,
 )
 from domain.types import AuditAction
 from repositories.audit_repo import AuditRepository
@@ -151,84 +147,6 @@ class InvoiceService:
         self.credits = CreditNoteRepository()
         self.vouchers = VoucherRepository()
         self.audit = AuditRepository()
-
-    def preview_invoice(self, rows_data: List[Dict]) -> Dict:
-        """Calculate invoice rows, VAT breakdown and totals without saving."""
-        preview_rows = []
-        total_ex_vat = 0
-        total_vat = 0
-        total_inc_vat = 0
-        vat_breakdown: Dict[str, Dict] = {}
-
-        for index, row_data in enumerate(rows_data):
-            vat_code = row_data["vat_code"]
-            if not VATCalculator.validate_vat_code(vat_code):
-                raise ValidationError(
-                    code="invalid_vat_code",
-                    message=f"Invalid VAT code: {vat_code}",
-                    details="valid codes: MP1, MP2, MP3, MF",
-                )
-
-            # Same arithmetic as a saved draft row.
-            quantity_centi = parse_quantity_centi(row_data["quantity"])
-            unit_price = int(row_data["unit_price"])
-            amount_ex_vat = amount_ex_vat_from_centi(quantity_centi, unit_price)
-            delivery_from, delivery_to, delivery_month = normalize_delivery(
-                row_data.get("delivery_from"),
-                row_data.get("delivery_to"),
-                row_data.get("delivery_month"),
-            )
-            vat_amount = VATCalculator.calculate_vat(amount_ex_vat, vat_code)
-            amount_inc_vat = amount_ex_vat + vat_amount
-            vat_rate = VATCalculator.get_vat_rate(vat_code)
-
-            preview_rows.append(
-                {
-                    "index": index,
-                    "description": row_data["description"],
-                    "quantity": quantity_from_centi(quantity_centi),
-                    "quantity_centi": quantity_centi,
-                    "unit": (row_data.get("unit") or "").strip() or "st",
-                    "article_number": row_data.get("article_number"),
-                    "unit_price": unit_price,
-                    "vat_code": vat_code,
-                    "vat_rate": vat_rate,
-                    "amount_ex_vat": amount_ex_vat,
-                    "vat_amount": vat_amount,
-                    "amount_inc_vat": amount_inc_vat,
-                    "delivery_from": delivery_from,
-                    "delivery_to": delivery_to,
-                    "delivery_month": delivery_month,
-                }
-            )
-
-            total_ex_vat += amount_ex_vat
-            total_vat += vat_amount
-            total_inc_vat += amount_inc_vat
-
-            if vat_code not in vat_breakdown:
-                vat_breakdown[vat_code] = {
-                    "vat_code": vat_code,
-                    "vat_rate": vat_rate,
-                    "amount_ex_vat": 0,
-                    "vat_amount": 0,
-                    "amount_inc_vat": 0,
-                }
-            vat_breakdown[vat_code]["amount_ex_vat"] += amount_ex_vat
-            vat_breakdown[vat_code]["vat_amount"] += vat_amount
-            vat_breakdown[vat_code]["amount_inc_vat"] += amount_inc_vat
-
-        return {
-            "rows": preview_rows,
-            "vat_breakdown": [
-                item for item in vat_breakdown.values() if item["vat_amount"] != 0
-            ],
-            "totals": {
-                "amount_ex_vat": total_ex_vat,
-                "vat_amount": total_vat,
-                "amount_inc_vat": total_inc_vat,
-            },
-        }
 
     def create_invoice(
         self,

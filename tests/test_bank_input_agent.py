@@ -17,7 +17,6 @@ from api.routes.agent import (
 from api.routes.bank_inputs import (
     delete_bank_input,
     get_bank_input_file,
-    list_bank_input_connections,
     upload_bank_input,
 )
 from api.routes.intake import get_intake_workspace_detail, list_intake_workspace
@@ -211,108 +210,6 @@ def test_bank_input_upload_requires_active_connection(test_db, bank_input_dir):
         )
 
     assert getattr(exc_info.value, "code") == "inactive_bank_connection"
-
-
-@pytest.mark.asyncio
-async def test_bank_input_connections_selector_returns_active_display_fields(test_db):
-    active = _active_connection()
-    inactive = BankIntegrationService().create_connection(
-        provider="manual",
-        bank_name="Nordea",
-        account_number="****9999",
-        iban="SE999",
-        currency="SEK",
-    )
-    db.execute(
-        "UPDATE bank_connections SET status = 'expired' WHERE id = ?", (inactive.id,)
-    )
-    db.commit()
-
-    response = await list_bank_input_connections(actor="api")
-    items = response["items"]
-    assert items[0]["id"] == active.id
-    assert inactive.id not in [item["id"] for item in items]
-    assert items[0]["bank_name"] == active.bank_name
-    assert items[0]["display_name"] == f"{active.account_number} - {active.bank_name}"
-    assert items[0]["account_number"] == active.account_number
-    assert items[0]["currency"] == "SEK"
-    assert items[0]["status"] == "active"
-    assert all(item["id"].startswith("account:") for item in items[1:])
-    assert "account:1930" in [item["id"] for item in items]
-
-    route_paths = [
-        route.path for route in list_bank_input_connections.__globals__["router"].routes
-    ]
-    assert route_paths.index("/api/v1/bank-inputs/connections") < route_paths.index(
-        "/api/v1/bank-inputs/{bank_input_id}"
-    )
-
-
-@pytest.mark.asyncio
-async def test_bank_input_connections_selector_seeds_manual_options_from_active_accounts(
-    test_db,
-):
-    if not AccountRepository.exists("1630"):
-        AccountRepository.create("1630", "Skattekonto", "asset")
-    if not AccountRepository.exists("1510"):
-        AccountRepository.create("1510", "Kundfordringar", "asset")
-    if not AccountRepository.exists("2440"):
-        AccountRepository.create("2440", "Leverantörsskulder", "liability")
-    if not AccountRepository.exists("8999"):
-        AccountRepository.create("8999", "Inaktivt konto", "expense", active=False)
-
-    response = await list_bank_input_connections(actor="api")
-
-    items = response["items"]
-    account_numbers = [item["account_number"] for item in items]
-    assert account_numbers == sorted(account_numbers)
-    assert "1510" in account_numbers
-    assert "1630" in account_numbers
-    assert "1930" in account_numbers
-    assert "2440" in account_numbers
-    assert "8999" not in account_numbers
-    assert next(item for item in items if item["account_number"] == "1630")[
-        "display_name"
-    ] == ("1630 - Skattekonto")
-    assert all(item["status"] == "active" for item in items)
-
-
-@pytest.mark.asyncio
-async def test_bank_input_connections_selector_merges_live_connections_and_manual_options(
-    test_db,
-):
-    if not AccountRepository.exists("1630"):
-        AccountRepository.create("1630", "Skattekonto", "asset")
-
-    active = _active_connection()
-
-    response = await list_bank_input_connections(actor="api")
-    items = response["items"]
-
-    assert items[0]["id"] == active.id
-    assert "account:1630" in [item["id"] for item in items]
-    assert "1630" in [item["account_number"] for item in items]
-
-
-@pytest.mark.asyncio
-async def test_bank_input_connections_selector_deduplicates_live_connection_account_numbers(
-    test_db,
-):
-    if not AccountRepository.exists("1930"):
-        AccountRepository.create("1930", "Företagskonto", "asset")
-
-    active = BankIntegrationService().create_connection(
-        provider="manual",
-        bank_name="Live account",
-        account_number="1930",
-        currency="SEK",
-    )
-
-    response = await list_bank_input_connections(actor="api")
-    items = response["items"]
-
-    assert items[0]["id"] == active.id
-    assert [item["account_number"] for item in items].count("1930") == 1
 
 
 def test_bank_input_service_rejects_non_csv(test_db, bank_input_dir):
@@ -590,23 +487,6 @@ async def test_bank_input_upload_rejects_non_balance_sheet_account(
     assert exc_info.value.status_code == 400
     assert exc_info.value.detail["code"] == "unsupported_statement_account_type"
     assert BankIntegrationService().get_connections() == []
-
-
-@pytest.mark.asyncio
-async def test_bank_input_connections_selector_omits_non_balance_sheet_accounts(
-    test_db,
-):
-    AccountRepository.create("3016", "Försäljning tjänster", "revenue")
-    AccountRepository.create("5011", "Förbrukningsmaterial", "expense")
-    if not AccountRepository.exists("2440"):
-        AccountRepository.create("2440", "Leverantörsskulder", "liability")
-
-    response = await list_bank_input_connections(actor="api")
-
-    account_numbers = [item["account_number"] for item in response["items"]]
-    assert "2440" in account_numbers
-    assert "3016" not in account_numbers
-    assert "5011" not in account_numbers
 
 
 @pytest.mark.asyncio
