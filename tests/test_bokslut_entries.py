@@ -328,6 +328,193 @@ def test_entries_are_append_only(year, thread):
     db.rollback()
 
 
+#: A year closed by hand without a fund: the tax and the result booked.
+SIE_BOOKED = """#FLAGGA 0
+#FORMAT PC8
+#SIETYP 4
+#FNAMN "Testbolaget AB"
+#ORGNR 556677-8899
+#RAR 0 20250101 20251231
+#KONTO 1930 Företagskonto
+#KONTO 2081 Aktiekapital
+#KONTO 2099 "Årets resultat"
+#KONTO 2512 "Beräknad inkomstskatt"
+#KONTO 3100 "Momsfri försäljning"
+#KONTO 8910 "Skatt som belastar årets resultat"
+#KONTO 8999 "Årets resultat"
+#IB 0 1930 50000
+#IB 0 2081 -50000
+#VER A 1 20250131 Intakt
+{
+#TRANS 3100 {} -100000.00
+#TRANS 1930 {} 100000.00
+}
+#VER A 2 20251231 Skatt
+{
+#TRANS 8910 {} 20600.00
+#TRANS 2512 {} -20600.00
+}
+#VER A 3 20251231 Arets resultat
+{
+#TRANS 8999 {} 79400.00
+#TRANS 2099 {} -79400.00
+}
+"""
+
+
+@pytest.mark.parametrize("sie", [SIE_CLOSED, SIE_BOOKED])
+def test_a_year_with_its_result_booked_gets_no_fund_or_tax(test_db, sie):
+    from services.bokslut_entries import BokslutEntryService
+
+    fy = _import(sie)
+    thread = ThreadRepository.get_or_create(
+        view_key="bokslut.rapporter", fiscal_year_id=fy, model="test-model"
+    )
+    assert BokslutEntryService().remaining(fy) == ([], [])
+    result = _tool("foresla_bokslutsposter", thread, fiscal_year_id=fy)
+    assert result["status"] == "nothing_remaining"
+    assert BokslutEntryRepository.list_for_year(fy) == []
+
+
+def test_the_fund_is_not_offered_once_the_tax_is_booked(year, thread):
+    from repositories.period_repo import PeriodRepository
+    from services.bokslut_entries import BokslutEntryService
+    from services.ledger import LedgerService
+
+    for code in ("8910", "2512"):
+        BokslutEntryService._ensure_account(code, "test")
+    ledger = LedgerService()
+    period = PeriodRepository.get_period_by_date(year, date(2025, 12, 31))
+    assert period is not None
+    tax = ledger.create_voucher(
+        series="A",
+        date=date(2025, 12, 31),
+        period_id=period.id,
+        description="Skatt",
+        rows_data=[
+            {"account": "8910", "debit": 1895200, "credit": 0},
+            {"account": "2512", "debit": 0, "credit": 1895200},
+        ],
+        created_by="test",
+    )
+    ledger.post_voucher(tax.id, actor="test")
+    assert BokslutEntryService().remaining(year)[0] == ["moms", "resultat"]
+
+
+def test_a_locked_year_gets_no_card(year, thread):
+    from services.ledger import LedgerService
+
+    LedgerService().lock_fiscal_year(year, actor="test")
+    with pytest.raises(ValidationError) as exc:
+        _tool("foresla_bokslutsposter", thread, fiscal_year_id=year)
+    assert exc.value.code == "fiscal_year_locked"
+    assert BokslutEntryRepository.list_for_year(year) == []
+
+
+def test_a_locked_period_gets_no_fund_card(client, human, year, thread):
+    from repositories.period_repo import PeriodRepository
+    from services.ledger import LedgerService
+
+    moms = _tool("foresla_bokslutsposter", thread, fiscal_year_id=year)
+    assert _post(client, human, moms["draft_id"]).status_code == 200
+    # The fund card laid out by the posting; withdraw it by locking.
+    choice = _latest(year)
+    assert choice.kind == "periodiseringsfond_val"
+    from services.decision_service import DecisionService
+
+    DecisionService().supersede(choice.decision_id)
+    period = PeriodRepository.get_period_by_date(year, date(2025, 12, 31))
+    assert period is not None
+    LedgerService().lock_period(period.id, actor="test")
+    with pytest.raises(ValidationError) as exc:
+        _tool("foresla_bokslutsposter", thread, fiscal_year_id=year)
+    assert exc.value.code == "period_locked"
+
+
+def _post_sale(year: str, kr: int) -> None:
+    from repositories.period_repo import PeriodRepository
+    from services.ledger import LedgerService
+
+    ledger = LedgerService()
+    period = PeriodRepository.get_period_by_date(year, date(2025, 12, 30))
+    assert period is not None
+    sale = ledger.create_voucher(
+        series="A",
+        date=date(2025, 12, 30),
+        period_id=period.id,
+        description="Sen försäljning",
+        rows_data=[
+            {"account": "1930", "debit": kr * 100, "credit": 0},
+            {"account": "3010", "debit": 0, "credit": kr * 100},
+        ],
+        created_by="test",
+    )
+    ledger.post_voucher(sale.id, actor="test")
+
+
+def test_a_stale_closing_draft_is_refused_and_replaced(client, human, year, thread):
+    moms = _tool("foresla_bokslutsposter", thread, fiscal_year_id=year)
+    _post(client, human, moms["draft_id"])
+    _answer(client, human, _latest(year).decision_id, 1)  # no set-aside
+    tax = _latest(year)
+    assert tax.kind == "skatt"
+
+    # A sale posted after the tax was laid out: the tax is now too low.
+    _post_sale(year, 10000)
+    response = _post(client, human, tax.voucher_id)
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "bokslut_entry_stale"
+    voucher = VoucherRepository.get(tax.voucher_id)
+    assert voucher is not None and voucher.status.value == "draft"
+
+    # Asking again rejects the stale draft and lays out the current tax.
+    again = _tool("foresla_bokslutsposter", thread, fiscal_year_id=year)
+    assert again["status"] == "pending"
+    assert again["draft_id"] != tax.voucher_id
+    # 20,6 % of 102 000 kr.
+    assert _rows(again["draft_id"]) == {"8910": 2101200, "2512": -2101200}
+    assert _post(client, human, again["draft_id"]).status_code == 200
+
+
+def test_a_stale_fund_card_is_replaced(client, human, year, thread):
+    moms = _tool("foresla_bokslutsposter", thread, fiscal_year_id=year)
+    _post(client, human, moms["draft_id"])
+    old = _latest(year)
+    assert old.amount_ore == 2300000
+
+    _post_sale(year, 10000)
+    again = _tool("foresla_bokslutsposter", thread, fiscal_year_id=year)
+    assert again["status"] == "pending"
+    assert again["decision_id"] != old.decision_id
+    assert _latest(year).amount_ore == 2550000  # 25 % of 102 000 kr
+    old_decision = DecisionRepository.get(old.decision_id)
+    assert old_decision is not None and old_decision.status != "open"
+
+
+def test_the_disposition_waits_for_the_dividend_too(test_db):
+    from services.bokslut_inputs import BokslutInputsService
+    from services.fiscal_years import FiscalYearService
+
+    prev = _import(SIE_CLOSED)
+    fy = FiscalYearService().create(date(2026, 1, 1), date(2026, 12, 31), actor="t")
+    db.commit()
+    thread = ThreadRepository.get_or_create(
+        view_key="bokslut.rapporter", fiscal_year_id=fy.id, model="test-model"
+    )
+    BokslutInputsService().set_values(
+        prev, {"ar.stamma_datum": "2026-05-15"}, actor="stefan"
+    )
+    waiting = _tool("foresla_bokslutsposter", thread, fiscal_year_id=fy.id)
+    assert waiting["status"] == "nothing_remaining"
+    assert waiting["waiting"] == ["disposition_needs_decision"]
+
+    # A dividend of 0 is a decision too.
+    BokslutInputsService().set_values(prev, {"ar.utdelning": 0}, actor="stefan")
+    result = _tool("foresla_bokslutsposter", thread, fiscal_year_id=fy.id)
+    assert result["kind"] == "disposition"
+    assert _rows(result["draft_id"]) == {"2099": 10000000, "2091": -10000000}
+
+
 # -- read tools ---------------------------------------------------------------
 
 

@@ -77,6 +77,15 @@ def _row(account: str, signed: int, description: Optional[str] = None) -> dict:
     return row
 
 
+def _net(rows) -> Dict[str, int]:
+    """Signed öre per account, zero sums left out: two row sets that book
+    the same are equal whatever their order or split."""
+    out: Dict[str, int] = {}
+    for account, signed in rows:
+        out[account] = out.get(account, 0) + signed
+    return {k: v for k, v in out.items() if v}
+
+
 def _kr(ore: int) -> str:
     return f"{ore // 100:,}".replace(",", " ")
 
@@ -92,7 +101,9 @@ class BokslutEntryService:
         fy = BokslutService()._fiscal_year(fiscal_year_id)
         pending = self._pending(fy.id)
         if pending is not None:
-            return self._result(fy, "already_pending", pending)
+            if not self._is_stale(fy, pending):
+                return self._result(fy, "already_pending", pending)
+            self._withdraw(pending, actor)
 
         remaining, waiting = self.remaining(fy.id)
         if not remaining:
@@ -148,16 +159,23 @@ class BokslutEntryService:
 
         if bokslut.moms_balances(fy.id):
             out.append("moms")
+        # The fund comes before the tax, and both before the year's result.
+        # A year whose result is already booked to 2099 (or whose tax is
+        # booked, for the fund) is past them: a set-aside then would leave
+        # the booked tax wrong.
+        result_open = bokslut.unclosed_result(fy.id) != 0
         skatt = bokslut.skatt_figures(fy.id)
         if (
-            skatt["max_avsattning_periodiseringsfond"] > 0
+            result_open
+            and skatt["bokford_skatt"] == 0
+            and skatt["max_avsattning_periodiseringsfond"] > 0
             and skatt["bokford_avsattning"] == 0
             and not self._declined_set_aside(fy.id)
         ):
             out.append("periodiseringsfond")
-        if skatt["bokford_skatt"] == 0 and skatt["beraknad_skatt"] > 0:
+        if result_open and skatt["bokford_skatt"] == 0 and skatt["beraknad_skatt"] > 0:
             out.append("skatt")
-        if bokslut.unclosed_result(fy.id):
+        if result_open:
             out.append("resultat")
         return out, waiting
 
@@ -171,6 +189,26 @@ class BokslutEntryService:
     def requires_human_posting(voucher_id: str) -> bool:
         """Only a logged-in human posts a closing entry (issue #72)."""
         return BokslutEntryService.is_closing_draft(voucher_id)
+
+    def check_current(self, voucher_id: str) -> None:
+        """Before a closing draft is posted, in the posting's transaction
+        but ahead of the posting itself: refuse it when today's figures give
+        another entry -- a voucher posted since it was laid out changed the
+        VAT, the tax or the result. The next `foresla_bokslutsposter`
+        replaces it."""
+        entry = BokslutEntryRepository.get_by_voucher(voucher_id)
+        if entry is None:
+            return
+        from services.bokslut import BokslutService
+
+        fy = BokslutService()._fiscal_year(entry.fiscal_year_id)
+        if self._is_stale(fy, entry):
+            raise ValidationError(
+                "bokslut_entry_stale",
+                "The figures behind this closing entry have changed since it "
+                "was laid out; ask for the closing entries again for a new one",
+                details=f"voucher_id={voucher_id}, kind={entry.kind}",
+            )
 
     def on_posting(self, voucher: Voucher, *, actor: str) -> None:
         """Inside the posting's transaction: refuse anyone but a human, and
@@ -232,7 +270,9 @@ class BokslutEntryService:
         fy = BokslutService()._fiscal_year(entry.fiscal_year_id)
         try:
             if decision.answer_option_id == entry.set_aside_option_id:
-                self._propose_set_aside(fy, entry.amount_ore or 0, actor="system")
+                # Today's largest amount, not the card's: the posting checks
+                # the draft against the figures anyway.
+                self._propose_set_aside(fy, actor="system")
             else:
                 self.propose_next(fy.id, actor="system")
         except ValidationError as exc:
@@ -245,20 +285,57 @@ class BokslutEntryService:
 
     # -- the entries -------------------------------------------------------
 
-    def _propose_moms(self, fy, actor: str) -> BokslutEntry:
+    def _rows_for(self, fy, kind: str) -> Tuple[List[dict], date]:
+        """The rows and date of the *kind* entry from today's figures. Used
+        when the entry is laid out and again when it is posted, so a draft
+        whose figures have since changed is not posted (`_is_stale`)."""
         from services.bokslut import BokslutService
 
-        balances = BokslutService().moms_balances(fy.id)
-        rows = [_row(code, -v) for code, v in balances.items()]
-        net = sum(balances.values())
-        if net:  # in- and output VAT that cancel leave nothing for 2650
-            rows.append(_row("2650", net, "Momsskuld"))
+        bokslut = BokslutService()
+        if kind == "moms":
+            balances = bokslut.moms_balances(fy.id)
+            rows = [_row(code, -v) for code, v in balances.items()]
+            net = sum(balances.values())
+            if net:  # in- and output VAT that cancel leave nothing for 2650
+                rows.append(_row("2650", net, "Momsskuld"))
+            return rows, fy.end_date
+        if kind == "periodiseringsfond":
+            amount = bokslut.skatt_figures(fy.id)["max_avsattning_periodiseringsfond"]
+            account = f"212{fy.end_date.year % 10}"
+            return [_row("8811", amount * 100), _row(account, -amount * 100)], (
+                fy.end_date
+            )
+        if kind == "skatt":
+            amount = bokslut.skatt_figures(fy.id)["beraknad_skatt"] * 100
+            return [_row("8910", amount), _row("2512", -amount)], fy.end_date
+        if kind == "resultat":
+            result = bokslut.unclosed_result(fy.id)
+            return [_row("8999", result), _row("2099", -result)], fy.end_date
+        if kind == "disposition":
+            decided = self._disposition_decision(fy)
+            if decided is None:
+                raise ValidationError(
+                    "disposition_needs_decision",
+                    "State the årsstämma's date and dividend for last year first",
+                )
+            stamma, utdelning_ore, _ = decided
+            kvar = bokslut.undisposed_result(fy.id)
+            rows = [_row("2099", kvar)]
+            if utdelning_ore:
+                rows.append(_row("2898", -utdelning_ore, "Beslutad utdelning"))
+            if kvar - utdelning_ore:
+                rows.append(_row("2091", -(kvar - utdelning_ore)))
+            return rows, stamma
+        raise ValueError(f"Unknown closing entry kind {kind}")
+
+    def _propose_moms(self, fy, actor: str) -> BokslutEntry:
+        rows, day = self._rows_for(fy, "moms")
         return self._propose_draft(
             fy,
             "moms",
             f"Momsavräkning {fy.end_date.year}",
             rows,
-            fy.end_date,
+            day,
             "Momskontona 2610–2649 förs till 2650, med saldona ur bokslutets "
             "momskontroll.",
             actor,
@@ -268,6 +345,7 @@ class BokslutEntryService:
         from services.bokslut import BokslutService
         from services.decision_service import DecisionService
 
+        self._refuse_locked(fy, fy.end_date)
         skatt = BokslutService().skatt_figures(fy.id)
         amount_kr = skatt["max_avsattning_periodiseringsfond"]
         account = self._fund_account(fy)  # refuse before the card, not after
@@ -316,14 +394,15 @@ class BokslutEntryService:
             DecisionService().supersede(decision.id)
             raise
 
-    def _propose_set_aside(self, fy, amount_ore: int, actor: str) -> BokslutEntry:
-        account = self._fund_account(fy)
+    def _propose_set_aside(self, fy, actor: str) -> BokslutEntry:
+        self._fund_account(fy)  # created, or refused when named for another year
+        rows, day = self._rows_for(fy, "periodiseringsfond")
         return self._propose_draft(
             fy,
             "periodiseringsfond",
             f"Avsättning till periodiseringsfond {fy.end_date.year}",
-            [_row("8811", amount_ore), _row(account, -amount_ore)],
-            fy.end_date,
+            rows,
+            day,
             "Det största belopp som får sättas av, enligt bokslutets "
             "skatteberäkning (25 % av överskottet före avsättning).",
             actor,
@@ -333,48 +412,35 @@ class BokslutEntryService:
         from services.bokslut import BokslutService
 
         skatt = BokslutService().skatt_figures(fy.id)
-        amount = skatt["beraknad_skatt"] * 100
+        rows, day = self._rows_for(fy, "skatt")
         return self._propose_draft(
             fy,
             "skatt",
             f"Beräknad bolagsskatt {fy.end_date.year}",
-            [_row("8910", amount), _row("2512", -amount)],
-            fy.end_date,
+            rows,
+            day,
             f"20,6 % av skatteunderlaget {_kr(skatt['underlag'] * 100)} kr, enligt "
             "bokslutets skatteberäkning.",
             actor,
         )
 
     def _propose_resultat(self, fy, actor: str) -> BokslutEntry:
-        from services.bokslut import BokslutService
-
-        result = BokslutService().unclosed_result(fy.id)
+        rows, day = self._rows_for(fy, "resultat")
         return self._propose_draft(
             fy,
             "resultat",
             f"Årets resultat {fy.end_date.year}",
-            [_row("8999", result), _row("2099", -result)],
-            fy.end_date,
+            rows,
+            day,
             "Det som ligger kvar på resultatkontona 3000–8999 förs till 2099.",
             actor,
         )
 
     def _propose_disposition(self, fy, actor: str) -> BokslutEntry:
-        from services.bokslut import BokslutService
-
+        rows, stamma = self._rows_for(fy, "disposition")
         decided = self._disposition_decision(fy)
-        if decided is None:
-            raise ValidationError(
-                "disposition_needs_decision",
-                "State the årsstämma's date and dividend for last year first",
-            )
-        stamma, utdelning_ore, prev_year = decided
-        kvar = BokslutService().undisposed_result(fy.id)
-        rows = [_row("2099", kvar)]
-        if utdelning_ore:
-            rows.append(_row("2898", -utdelning_ore, "Beslutad utdelning"))
-        if kvar - utdelning_ore:
-            rows.append(_row("2091", -(kvar - utdelning_ore)))
+        assert decided is not None  # _rows_for refused otherwise
+        _, utdelning_ore, prev_year = decided
         return self._propose_draft(
             fy,
             "disposition",
@@ -385,6 +451,70 @@ class BokslutEntryService:
             f"{_kr(utdelning_ore)} kr, resten balanseras.",
             actor,
         )
+
+    # -- stale and locked ----------------------------------------------------
+
+    def _is_stale(self, fy, entry: BokslutEntry) -> bool:
+        """Do today's figures give another entry than *entry*? A draft is
+        compared row by row; the fund card by its amount, or by the fund no
+        longer being next."""
+        if entry.kind == CHOICE_KIND:
+            from services.bokslut import BokslutService
+
+            if "periodiseringsfond" not in self.remaining(fy.id)[0]:
+                return True
+            skatt = BokslutService().skatt_figures(fy.id)
+            return (entry.amount_ore or 0) != skatt[
+                "max_avsattning_periodiseringsfond"
+            ] * 100
+        from repositories.voucher_repo import VoucherRepository
+
+        voucher = VoucherRepository.get(entry.voucher_id or "")
+        if voucher is None or voucher.status.value != "draft":
+            return True
+        try:
+            rows, day = self._rows_for(fy, entry.kind)
+        except ValidationError:
+            return True
+        return voucher.date != day or _net(
+            (r["account"], r["debit"] - r["credit"]) for r in rows
+        ) != _net((r.account_code, r.debit - r.credit) for r in voucher.rows)
+
+    def _withdraw(self, entry: BokslutEntry, actor: str) -> None:
+        """Take a stale pending entry off the thread before laying out its
+        replacement. The draft is rejected, the card superseded; neither is
+        posted, so nothing in the ledger changes."""
+        if entry.voucher_id is not None:
+            from services.draft_service import DraftService
+
+            DraftService().reject(entry.voucher_id, actor=actor)
+        elif entry.decision_id is not None:
+            from services.decision_service import DecisionService
+
+            DecisionService().supersede(entry.decision_id)
+
+    @staticmethod
+    def _refuse_locked(fy, day: date) -> None:
+        """No closing entry, and no fund card, for a locked year or period:
+        it could not be posted. Unlocking is a human's press."""
+        from domain.validation import period_lock_payload
+        from repositories.period_repo import PeriodRepository
+
+        if fy.locked:
+            raise ValidationError(
+                "fiscal_year_locked",
+                f"The fiscal year {fy.start_date.isoformat()}–"
+                f"{fy.end_date.isoformat()} is locked",
+                details=f"fiscal_year_id={fy.id}",
+            )
+        period = PeriodRepository.get_period_by_date(fy.id, day)
+        if period is not None and period.locked:
+            raise ValidationError(
+                "period_locked",
+                f"The period holding {day.isoformat()} is locked",
+                details=f"fiscal_year_id={fy.id}",
+                payload=period_lock_payload(period),
+            )
 
     # -- helpers -----------------------------------------------------------
 
@@ -401,6 +531,7 @@ class BokslutEntryService:
         from repositories.period_repo import PeriodRepository
         from services.draft_service import DraftService
 
+        self._refuse_locked(fy, day)
         period = PeriodRepository.get_period_by_date(fy.id, day)
         if period is None:
             raise ValidationError(
@@ -540,8 +671,10 @@ class BokslutEntryService:
         day = date.fromisoformat(str(stamma))
         if not fy.start_date <= day <= fy.end_date:
             return None
-        utdelning = int(values.get("ar.utdelning") or 0)
-        return day, utdelning * 100, prev.end_date.year
+        utdelning = values.get("ar.utdelning")
+        if utdelning is None or utdelning == "":
+            return None  # the dividend is part of the decision; 0 is stated
+        return day, int(utdelning) * 100, prev.end_date.year
 
     def _result(self, fy, status: str, entry: BokslutEntry) -> dict:
         remaining, waiting = self.remaining(fy.id)

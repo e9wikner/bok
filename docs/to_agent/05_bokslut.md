@@ -33,8 +33,8 @@ Bokslutsposterna bokförs i den här ordningen, en i taget:
 
 Förra årets resultat disponeras enligt årsstämmans beslut: 2099 mot 2091
 Balanserad vinst eller förlust, och en beslutad utdelning mot 2898. Den
-posten läggs fram först när användaren har angett stämmans datum och
-utdelningen i förra årets bokslut. Saknas de, be användaren fylla i dem.
+posten läggs fram först när användaren har angett både stämmans datum och
+utdelningen (även 0 kr) i förra årets bokslut. Saknas de, be användaren fylla i dem.
 
 Lägg fram posterna med `foresla_bokslutsposter` och ange bara
 räkenskapsåret. Servern väljer nästa post och räknar beloppen ur bokslutets
@@ -46,5 +46,11 @@ Du postar aldrig en bokslutspost själv. Bokför den inte med
 en inloggad användare kan posta den.
 
 Är året inte slut ännu svarar verktyget `bokslut_year_running`. Säg det, och
-visa läget hittills med `las_bokslut`. Är perioden låst svarar det
-`period_locked`. Då måste användaren låsa upp den först.
+visa läget hittills med `las_bokslut`. Är perioden eller året låst svarar
+det `period_locked` eller `fiscal_year_locked`. Då måste användaren låsa upp
+det först.
+
+Har något bokförts sedan posten lades fram, så att momsen, skatten eller
+resultatet har ändrats, vägras postningen med `bokslut_entry_stale`. Anropa
+då `foresla_bokslutsposter` igen: servern drar tillbaka den gamla posten och
+lägger fram en ny med dagens belopp.

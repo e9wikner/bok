@@ -37,6 +37,11 @@ def post(voucher_id: str, *, actor: str, record: Record) -> Voucher:
     ledger = LedgerService()
     try:
         with db.transaction():
+            # A closing entry whose figures have changed is refused before
+            # anything is written (issue #72).
+            from services.bokslut_entries import BokslutEntryService
+
+            BokslutEntryService().check_current(voucher_id)
             voucher = ledger.post_voucher(voucher_id, actor=actor, _commit=False)
             DraftService().on_posting(voucher, actor=actor, _commit=False)
             record(voucher)
