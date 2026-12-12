@@ -26,7 +26,12 @@ from services.review import current_instruction_sha256
 REVIEW_KEY = "test-review-key-0123456789"
 UPLOAD = ("POST", "/api/v1/review/reports")
 #: Public routes: no bearer is read, so there is no key to refuse.
-PUBLIC_WRITES = {("POST", "/api/v1/auth/login"), ("POST", "/api/v1/auth/logout")}
+PUBLIC_WRITES = {
+    ("POST", "/api/v1/auth/login"),
+    ("POST", "/api/v1/auth/logout"),
+    ("POST", "/api/v1/auth/passkey/login/options"),
+    ("POST", "/api/v1/auth/passkey/login/verify"),
+}
 
 
 @pytest.fixture(autouse=True)

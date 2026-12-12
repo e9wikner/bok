@@ -9,6 +9,7 @@ import { BokslutVy } from "@/components/skal/BokslutVy";
 import { ChattBubbla } from "@/components/skal/ChattBubbla";
 import { DropzoneVy } from "@/components/skal/DropzoneVy";
 import { ForetagetVy } from "@/components/skal/ForetagetVy";
+import { InloggningVy } from "@/components/skal/InloggningVy";
 import { GranskningVy } from "@/components/skal/GranskningVy";
 import { InstruktionerVy } from "@/components/skal/InstruktionerVy";
 import { KontoplanVy } from "@/components/skal/KontoplanVy";
@@ -297,6 +298,8 @@ export function Skal() {
             <RevisionsloggVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.kunder" ? (
             <KunderVy titel={vy.titel} variant={variant} />
+          ) : vy.key === "installningar.inloggning" ? (
+            <InloggningVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.foretaget" ? (
             <ForetagetVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.anstallda" ? (

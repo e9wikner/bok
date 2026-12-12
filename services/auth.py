@@ -11,7 +11,8 @@ from fastapi import HTTPException, status
 
 from config import settings
 
-# Failed-login throttle. There is one configured user and one API process, so
+# Failed-login throttle, shared by the password and the passkey login
+# (`services/passkey.py`). There is one configured user and one API process, so
 # a single in-memory counter is enough: after MAX_FAILED_LOGINS failures within
 # LOGIN_LOCKOUT_SECONDS, every login is refused with 429 until the window ends.
 MAX_FAILED_LOGINS = 5
@@ -30,7 +31,7 @@ def reset_login_throttle() -> None:
         _failed_window_start = 0.0
 
 
-def _check_login_throttle() -> None:
+def check_login_throttle() -> None:
     """Raise HTTP 429 while too many recent logins have failed."""
     global _failed_count
     with _failed_lock:
@@ -49,7 +50,7 @@ def _check_login_throttle() -> None:
             )
 
 
-def _record_failed_login() -> None:
+def record_failed_login() -> None:
     """Count one failed login.
 
     The window starts at the first failure; the failure that reaches the limit
@@ -101,7 +102,7 @@ class AuthService:
         """Verify credentials against env vars and return a JWT."""
         # Checked before the credentials, so a correct password is refused
         # too while the lockout lasts.
-        _check_login_throttle()
+        check_login_throttle()
         # Constant-time comparisons; `&` evaluates both, so a wrong username
         # takes as long as a wrong password.
         if not (
@@ -112,7 +113,7 @@ class AuthService:
                 password.encode("utf-8"), settings.auth_password.encode("utf-8")
             )
         ):
-            _record_failed_login()
+            record_failed_login()
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid username or password",

@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
 } from "react";
+import { loggaInMedPasskey } from "@/lib/passkey";
 
 export interface AuthUser {
   username: string;
@@ -17,6 +18,8 @@ export interface AuthContextType {
   token: string | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
+  /** Logga in med en passkey; ger samma JWT som lösenordet. */
+  loginWithPasskey: () => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -28,6 +31,7 @@ export const AuthContext = createContext<AuthContextType>({
   token: null,
   loading: true,
   login: async () => {},
+  loginWithPasskey: async () => {},
   logout: () => {},
   isAuthenticated: false,
 });
@@ -85,6 +89,13 @@ export function useAuthState(): AuthContextType {
     setUser(data.user);
   }, []);
 
+  const loginWithPasskey = useCallback(async () => {
+    const data = await loggaInMedPasskey();
+    localStorage.setItem("auth_token", data.access_token);
+    setToken(data.access_token);
+    setUser(data.user);
+  }, []);
+
   const logout = useCallback(() => {
     localStorage.removeItem("auth_token");
     setToken(null);
@@ -100,6 +111,7 @@ export function useAuthState(): AuthContextType {
     token,
     loading,
     login,
+    loginWithPasskey,
     logout,
     isAuthenticated: !!user,
   };

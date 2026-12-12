@@ -21,6 +21,8 @@ pillow==12.3.0
 
 # Auth
 PyJWT==2.14.0
+# Passkeys (services/passkey.py)
+webauthn==3.0.1
 
 # Agent runtime: Anthropic Messages protocol adapter (services/llm/messages.py)
 anthropic==1.8.0

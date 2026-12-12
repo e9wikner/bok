@@ -282,6 +282,9 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/health"),
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/logout"),
+    ("GET", "/api/v1/auth/passkey/config"),
+    ("POST", "/api/v1/auth/passkey/login/options"),
+    ("POST", "/api/v1/auth/passkey/login/verify"),
     ("GET", "/api/v1/agent-instructions/entrypoint"),
     ("GET", "/api/v1/review/entrypoint"),
 }

@@ -154,6 +154,7 @@ app.include_router(bank_inputs.router, dependencies=AUTHENTICATED)
 
 # Auth (JWT-based user authentication — additive, does not replace API key auth)
 app.include_router(auth.router)
+app.include_router(auth.passkey_router, dependencies=AUTHENTICATED)
 
 # Audit Log
 app.include_router(audit.router, dependencies=AUTHENTICATED)

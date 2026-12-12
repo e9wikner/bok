@@ -181,6 +181,13 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
   append-only, revocable). Only the key's sha256 is stored.
   `api/deps.py::_key_kind` maps it to `"review"`, so the review-key limits
   apply unchanged.
+- **A passkey is registered by a logged-in human and logs in as the
+  password does** (`services/passkey.py`, migration 058, issue #86). Login
+  (`/auth/passkey/login/*`) is public and gives the same JWT; registering,
+  listing and removing a passkey are `human_only`. Off until `WEBAUTHN_RP_ID`
+  and `WEBAUTHN_ORIGIN` are set, since a browser needs HTTPS (Tailscale on
+  hubbabubba). Passkeys, uses and revocations are append-only; the signature
+  counter is the highest one in `passkey_uses`.
 - **`docs/to_agent/*.md` is runtime content, not documentation.** It is read and
   served to agents by `repositories/system_instructions.py` and asserted on by
   `tests/test_agent_entrypoint.py`. Editing it changes system behaviour.

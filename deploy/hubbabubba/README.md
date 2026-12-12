@@ -2,8 +2,9 @@
 
 This is the deployment path for the home server **hubbabubba**. Bok runs as
 two rootless Podman quadlets — `bok-api` and `bok-frontend` — under the
-`e9wikner` account's `systemd --user` instance, LAN HTTP only, no reverse
-proxy. Same model as the other stacks on that box (Home Assistant, MQTT,
+`e9wikner` account's `systemd --user` instance, LAN HTTP, no reverse
+proxy. HTTPS, which passkeys need, comes from Tailscale ("HTTPS and passkeys"
+below), not from a proxy in this stack. Same model as the other stacks on that box (Home Assistant, MQTT,
 Telldus); see `docs/podman.md` in the `hubbabubba` repo for the rationale.
 
 It replaced the earlier Docker Compose deployment on a rented host, which has
@@ -117,6 +118,7 @@ Everything below is off or defaulted when absent.
 | `AGENT_DAILY_BUDGET_ORE` | *(unset)* | Optional daily spend cap in öre, e.g. `5000` for 50 kr. The agent pauses when it is reached. Unset or empty: no cap. |
 | `AGENT_MAX_OUTPUT_TOKENS_PER_ITEM`, `AGENT_MAX_TOKENS_PER_TURN` | *(unset)* | Optional token caps: cumulative output per document or thread turn, and output per model call. Unset or empty: no cap (a Messages-protocol model still gets `max_tokens` 32000, which that protocol requires). |
 | `AGENT_MAX_ITEMS_PER_PASS`, `AGENT_MAX_TOOL_TURNS_PER_ITEM`, `AGENT_THREAD_WINDOW_TOKENS` | `20`, `25`, `12000` | The other caps; see `config.py`. |
+| `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN` | empty | Passkey login, see "HTTPS and passkeys" below. Both empty: off, and the login page shows only the password. |
 
 The backend settings are read when `bok-api` starts, so a change needs only
 `systemctl --user restart bok-api.service`.
@@ -217,6 +219,40 @@ systemctl --user start bok-api.service
 The per-deploy copies are the only "just before the migration" point. For
 anything older, use the `/srv/appdata` Btrfs snapshot. See `docs/backup.md` in
 the `hubbabubba` repo.
+
+## HTTPS and passkeys
+
+A passkey (Face ID, Touch ID) logs in instead of the password (issue #86). A
+browser offers one only over HTTPS, with a certificate the phone trusts, for a
+real host name; `http://hubbabubba:3000` will not do. Tailscale gives the box
+such a name and a Let's Encrypt certificate without a proxy in this stack.
+The web UI proxies `/api` to the backend (`frontend-v3/next.config.mjs`), so
+the browser talks to a single origin and only port 3000 needs HTTPS.
+
+One-time, on the box (admin shell for `tailscale`; HTTPS certificates must be
+on for the tailnet in the Tailscale admin console):
+
+```bash
+sudo tailscale set --operator=e9wikner      # once: lets e9wikner run serve
+tailscale serve --bg --https=443 http://127.0.0.1:3000
+tailscale serve status                      # https://hubbabubba.<tailnet>.ts.net
+```
+
+`--bg` keeps the serve config across reboots. Then, in `/srv/appdata/bok/bok.env`:
+
+```bash
+WEBAUTHN_RP_ID=hubbabubba.<tailnet>.ts.net
+WEBAUTHN_ORIGIN=https://hubbabubba.<tailnet>.ts.net
+```
+
+and `systemctl --user restart bok-api.service`. Open the HTTPS address, log in
+with the password, and add a passkey under Inställningar → Inloggning. The
+phone needs Tailscale running to reach the address.
+
+A passkey belongs to its RP ID: changing `WEBAUTHN_RP_ID` (another tailnet
+name, a real domain later) makes every registered passkey useless, so remove
+them and add new ones. The password keeps working either way. Plain
+`http://hubbabubba:3000` keeps working too, with the password only.
 
 ## Folder intake (the `Bokforing` SMB share)
 
@@ -326,5 +362,6 @@ The quadlets hardcode ports `8000` (API) and `3000` (frontend), the `admin`
 username, and the dropzone settings (`DROPZONE_ENABLED`, `DROPZONE_DIR`,
 `DROPZONE_QUIET_SECONDS`). Removing the `DROPZONE_ENABLED` line turns folder
 intake off and makes the share preflight moot; the web upload stays either way. Change them by editing the `.container` files here and
-re-running `deploy.sh`. There is intentionally no TLS / reverse proxy layer —
-that matches every other service on hubbabubba.
+re-running `deploy.sh`. There is intentionally no TLS / reverse proxy layer in
+the stack — that matches every other service on hubbabubba. HTTPS comes from
+`tailscale serve` in front of port 3000 ("HTTPS and passkeys").
