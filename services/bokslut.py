@@ -15,6 +15,7 @@ from __future__ import annotations
 import io
 import re
 import zipfile
+from datetime import date
 from typing import Any, Dict, List, Tuple
 
 OK, INFO, VARNING, FEL = "ok", "info", "varning", "fel"
@@ -318,8 +319,6 @@ class BokslutService:
     def _kontroller(
         self, fiscal_year_id, fy, declaration, sru, vat, ar, skatt
     ) -> List[Dict[str, str]]:
-        from datetime import date
-
         from services.tax_adjustments import kronor
 
         out: List[Dict[str, str]] = []

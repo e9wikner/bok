@@ -386,7 +386,10 @@ class TestApi:
             def today(cls):
                 return cls(2025, 12, 3)
 
-        monkeypatch.setattr(dt, "date", Dag)
+        # Bara tjänsternas datum: en global datetime.date-ersättning bryter
+        # FastAPI:s lata routebygge (date-parametrar i andra routes).
+        monkeypatch.setattr("services.bokslut.date", Dag)
+        monkeypatch.setattr("services.bokslut_entries.date", Dag)
         d = client.get(f"/api/v1/bokslut/{ar}").json()
         ids = {k["id"]: k["niva"] for k in d["kontroller"]}
         assert ids["pagar"] == "info"
