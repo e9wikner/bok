@@ -1,4 +1,4 @@
--- Migration 058: passkeys (WebAuthn), issue #86
+-- Migration 059: passkeys (WebAuthn), issue #86
 --
 -- A logged-in human registers a passkey (Face ID, Touch ID) under
 -- Inställningar; logging in with it gives the same JWT as the password

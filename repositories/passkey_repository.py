@@ -1,4 +1,4 @@
-"""Repository for `passkeys`, their revocations and uses (migration 058).
+"""Repository for `passkeys`, their revocations and uses (migration 059).
 
 Append-only: insert and read, nothing else (the triggers refuse the rest).
 A passkey's current signature counter is the highest of its registration

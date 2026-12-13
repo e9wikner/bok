@@ -1,4 +1,4 @@
-"""Passkeys (WebAuthn), issue #86, migration 058.
+"""Passkeys (WebAuthn), issue #86, migration 059.
 
 A logged-in human registers a passkey under Inställningar; logging in with
 it gives the same JWT as the password (`AuthService.create_jwt`). The

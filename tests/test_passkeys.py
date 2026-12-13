@@ -1,4 +1,4 @@
-"""Passkeys (issue #86, migration 058, services/passkey.py): a logged-in human
+"""Passkeys (issue #86, migration 059, services/passkey.py): a logged-in human
 registers one, and logging in with it gives the same JWT as the password.
 
 The authenticator is a software one: a P-256 key that signs what a browser's

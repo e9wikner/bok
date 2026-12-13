@@ -182,7 +182,7 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
   `api/deps.py::_key_kind` maps it to `"review"`, so the review-key limits
   apply unchanged.
 - **A passkey is registered by a logged-in human and logs in as the
-  password does** (`services/passkey.py`, migration 058, issue #86). Login
+  password does** (`services/passkey.py`, migration 059, issue #86). Login
   (`/auth/passkey/login/*`) is public and gives the same JWT; registering,
   listing and removing a passkey are `human_only`. Off until `WEBAUTHN_RP_ID`
   and `WEBAUTHN_ORIGIN` are set, since a browser needs HTTPS (Tailscale on
