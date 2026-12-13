@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import date
 from unittest.mock import patch
 
 from services.vat_report import VatReportService
@@ -156,3 +157,43 @@ def test_sales_lines_are_sorted_against_the_vouchers_vat():
     assert unsure
     assert sum(a for box, *_, a in out if box == "05") == 10000
     assert sum(a for box, *_, a in out if box == "42") == 10000
+
+
+def test_eskd_writes_moms_elements_in_dtd_order():
+    """eSKDUpload DTD 6.0 is a fixed sequence of optional elements. With
+    every box filled the file must follow it, or Skatteverket rejects it."""
+    import re
+
+    from services.vat_report import ESKD_MOMS_TAGS, VatDeclaration
+
+    decl = VatDeclaration(
+        id="x",
+        period_year=2026,
+        period_month=12,
+        period_quarter=None,
+        start_date=date(2026, 1, 1),
+        end_date=date(2026, 12, 31),
+    )
+    for n, (_, attr) in enumerate(ESKD_MOMS_TAGS, start=1):
+        setattr(decl, attr, n * 100)
+    eskd = VatReportService().export_eskd(decl).decode("iso-8859-1")
+    moms = re.search(r"<Moms>(.*)</Moms>", eskd, re.S).group(1)
+    tags = re.findall(r"<(\w+)>", moms)
+    # Skatteverket's sample file for version 6.0, less the boxes Bok does
+    # not fill (20, 23, 24, 50, 35-41, 31, 32, 60-62).
+    assert tags == [
+        "Period",
+        "ForsMomsEjAnnan",
+        "UttagMoms",
+        "UlagMargbesk",
+        "HyrinkomstFriv",
+        "InkopTjanstAnnatEg",
+        "InkopTjanstUtomEg",
+        "ForsOvrigt",
+        "MomsUtgHog",
+        "MomsUtgMedel",
+        "MomsUtgLag",
+        "MomsInkopUtgHog",
+        "MomsIngAvdr",
+        "MomsBetala",
+    ]

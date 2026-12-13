@@ -359,8 +359,12 @@ och Schweiz.
    kostnad.
 4. **Varor som skickas till Sverige** från ett annat EU-land eller från utanför
    EU (import): stöds inte än. Bokför inte. Fråga användaren.
-5. **Kvittot har svensk moms** (svenskt momsnummer, 25, 12 eller 6 procent
-   svensk moms): bokför som ett vanligt svenskt köp med ingående moms på `2640`.
+5. **Kvittot har svensk moms från en svensk säljare** (säljaren har svensk
+   adress eller ett svenskt momsnummer, SE…01): bokför som ett vanligt svenskt
+   köp med ingående moms på `2640`. Tar en säljare utanför Sverige ut svensk
+   moms ("VAT - Sweden") på en tjänst enligt fall 1, är momsen felaktigt
+   debiterad och får inte dras av. Bokför som fall 1, med hela beloppet,
+   den svenska momsen inräknad, som kostnad och som underlag.
 
 Skriv i verifikationens `comment` vilket fall du valde och varför, i en mening,
 till exempel: "Omvänd skattskyldighet: SaaS-tjänst från säljare i USA, ruta 22."
