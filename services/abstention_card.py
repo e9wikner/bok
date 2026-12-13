@@ -66,6 +66,17 @@ _CONSEQUENCE = (
 _PENDING_CARDS_IN_TURN = 10
 
 
+class _DecisionClosed(Exception):
+    """The card's decision was answered or dismissed before the underlag
+    could wait on it."""
+
+
+def _ensure_still_open(decision_id: str) -> None:
+    decision = DecisionRepository.get(decision_id)
+    if decision is None or decision.status != "open":
+        raise _DecisionClosed(decision_id)
+
+
 class AbstentionCardService:
     # -- the tool ----------------------------------------------------------
 
@@ -138,6 +149,32 @@ class AbstentionCardService:
                     _commit=False,
                 )
                 self._wait(card_id, source, summary, error_detail, warnings, actor)
+                # The decision committed in its own transaction, so it could
+                # have been answered or dismissed before the row above
+                # existed, and that press found no card to act on. Read it
+                # again inside this write transaction: SQLite has one writer,
+                # so a press either shows here or comes after the commit and
+                # finds the card.
+                _ensure_still_open(decision.id)
+        except _DecisionClosed:
+            # Nothing of the card was written; the press already happened.
+            # The abstention stands as one without alternatives, so the
+            # underlag is not left waiting on a card nobody can answer.
+            attempt = intake.record_failed(
+                source_id,
+                summary=summary,
+                error_detail=error_detail,
+                actor=actor,
+                warnings=warnings,
+            )
+            return {
+                "source_id": source_id,
+                "status": attempt.status.value,
+                "decision_id": decision.id,
+                "summary": attempt.summary,
+                "next": "Beslutet stängdes innan underlaget hann vänta på det. "
+                "Avståendet är registrerat utan alternativ. Avsluta.",
+            }
         except Exception:
             # The card and its row are two transactions (DecisionService owns
             # its own): a card without its row could be pressed to no effect.
@@ -176,21 +213,18 @@ class AbstentionCardService:
                 f"join_decision_id={decision_id} -- lägg fram egna alternativ "
                 "med options i stället.",
             )
-        with db.transaction():
-            self._wait(card.id, source, summary, error_detail, warnings, actor)
-            post = ThreadRepository.add_post(
-                thread_id=card.thread_id,
-                post_type="agent_text",
-                actor=actor,
-                body={
-                    "text": (
-                        f"Samma fråga gäller också {source.original_filename}: "
-                        f"{error_detail.strip()} Svaret på "
-                        f'"{decision.title}" gäller båda.'
-                    ),
-                    "decision_id": decision.id,
-                },
-                _commit=False,
+        try:
+            with db.transaction():
+                self._wait(card.id, source, summary, error_detail, warnings, actor)
+                # Same race as in `abstain`: answered since the check above.
+                _ensure_still_open(decision.id)
+                post = self._joined_post(card, decision, source, error_detail, actor)
+        except _DecisionClosed:
+            raise ValidationError(
+                "abstention_card_not_open",
+                "join_decision_id must name a pending abstention card",
+                f"join_decision_id={decision_id} -- lägg fram egna alternativ "
+                "med options i stället.",
             )
         from services.thread_stream import publish_posts
 
@@ -198,6 +232,29 @@ class AbstentionCardService:
         stored = AbstentionCardRepository.get(card.id)
         assert stored is not None
         return self._result(stored, source.id, joined=True)
+
+    @staticmethod
+    def _joined_post(
+        card: AbstentionCard,
+        decision: Decision,
+        source: IntakeSource,
+        error_detail: str,
+        actor: str,
+    ) -> ThreadPost:
+        return ThreadRepository.add_post(
+            thread_id=card.thread_id,
+            post_type="agent_text",
+            actor=actor,
+            body={
+                "text": (
+                    f"Samma fråga gäller också {source.original_filename}: "
+                    f"{error_detail.strip()} Svaret på "
+                    f'"{decision.title}" gäller båda.'
+                ),
+                "decision_id": decision.id,
+            },
+            _commit=False,
+        )
 
     @staticmethod
     def _wait(

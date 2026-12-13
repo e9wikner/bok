@@ -434,6 +434,66 @@ def test_a_press_leads_to_a_booking_without_the_human_writing(
     assert IntakeRepository.list_links_for_source(source.id)
 
 
+# -- a press before the underlag waits ----------------------------------------
+
+
+def test_a_card_answered_before_the_underlag_waits_leaves_no_parked_underlag(
+    books, monkeypatch
+):
+    """The decision commits before the waiting row is written. A press in
+    between finds no card; the underlag must not be parked behind it."""
+    from services.abstention_card import AbstentionCardService
+
+    raise_card = AbstentionCardService._raise_card
+
+    def answered_at_once(*args, **kwargs):
+        decision = raise_card(*args, **kwargs)
+        DecisionService().answer(
+            decision.id, option_id=decision.options[0].id, actor="stefan"
+        )
+        return decision
+
+    monkeypatch.setattr(
+        AbstentionCardService, "_raise_card", staticmethod(answered_at_once)
+    )
+    source = _upload()
+
+    result = _abstain(source.id, options=_OPTIONS)
+
+    assert result["status"] == "failed"
+    assert AbstentionCardRepository.get_by_decision(result["decision_id"]) is None
+    assert AbstentionCardRepository.pending_for_source(source.id) is None
+    decision = DecisionRepository.get(result["decision_id"])
+    assert decision is not None and decision.status == "answered"
+    stored = IntakeRepository.get_source(source.id)
+    assert stored is not None and stored.status == IntakeStatus.FAILED
+
+
+def test_joining_a_card_answered_meanwhile_is_refused(books, monkeypatch):
+    first, second = _upload("kvitto-1.png"), _upload("kvitto-2.png")
+    card = _abstain(first.id, options=_OPTIONS)
+    original_wait = AbstentionCardRepository.add_source
+
+    def answered_meanwhile(*args, **kwargs):
+        original_wait(*args, **kwargs)
+        db.execute(
+            "UPDATE decisions SET status = 'superseded' WHERE id = ?",
+            (card["decision_id"],),
+        )
+
+    monkeypatch.setattr(
+        AbstentionCardRepository, "add_source", staticmethod(answered_meanwhile)
+    )
+
+    with pytest.raises(ValidationError) as excinfo:
+        _abstain(second.id, join_decision_id=card["decision_id"])
+
+    assert excinfo.value.code == "abstention_card_not_open"
+    monkeypatch.undo()
+    assert AbstentionCardRepository.pending_for_source(second.id) is None
+    assert second.id in _queue_ids()
+
+
 # -- migration 060 -------------------------------------------------------------
 
 
