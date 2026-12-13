@@ -55,6 +55,8 @@ class AuditAction(str, Enum):
     UNDERLAG_WAIVER_REVOKED = "underlag_waiver_revoked"
     REVIEW_TOKEN_ISSUED = "review_token_issued"
     REVIEW_TOKEN_REVOKED = "review_token_revoked"
+    PASSKEY_REGISTERED = "passkey_registered"
+    PASSKEY_REVOKED = "passkey_revoked"
 
 
 class IntakeStatus(str, Enum):

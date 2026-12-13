@@ -58,6 +58,7 @@ export type Dropzonevy = "bocker.dropzone";
  * - Instruktioner: företagets regler till agenten, för bokföringen och för
  *   faktureringen.
  * - Revisionslogg: behandlingshistoriken.
+ * - Inloggning: passkeys (Face ID, Touch ID) i stället för lösenordet.
  */
 export type Installningsvy =
   | "installningar.foretaget"
@@ -66,7 +67,8 @@ export type Installningsvy =
   | "installningar.kontoplan"
   | "installningar.sru"
   | "installningar.instruktioner"
-  | "installningar.revisionslogg";
+  | "installningar.revisionslogg"
+  | "installningar.inloggning";
 
 /** En vy i navigeringen: en trådvy, en bokslutsdel eller en vy med egen komponent. */
 export type Vynyckel = ViewKey | BokslutDel | Granskningsvy | Dropzonevy | Installningsvy;
@@ -142,6 +144,7 @@ export const SIDOR: readonly Sida[] = Object.freeze([
       vy("installningar", "sru", "SRU-koppling", "bokslut.rapporter"),
       vy("installningar", "instruktioner", "Instruktioner", "bocker.verifikationer"),
       vy("installningar", "revisionslogg", "Revisionslogg", "bocker.verifikationer"),
+      vy("installningar", "inloggning", "Inloggning", "bocker.verifikationer"),
     ]),
   }),
 ]);

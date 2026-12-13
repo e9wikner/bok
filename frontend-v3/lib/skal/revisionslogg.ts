@@ -78,6 +78,7 @@ const SAK: Record<string, string> = {
   payment: "Betalning",
   decision: "Beslut",
   thread: "Tråd",
+  passkey: "Passkey",
 };
 
 export const HANDLING: Record<string, string> = {
@@ -100,6 +101,8 @@ export const HANDLING: Record<string, string> = {
   statement_unlinked: "bortkopplad från kontoutdrag",
   underlag_waived: "godkänd utan underlag",
   underlag_waiver_revoked: "godkännande utan underlag återkallat",
+  passkey_registered: "registrerad",
+  passkey_revoked: "borttagen",
 };
 
 const AKTOR: Record<string, string> = {

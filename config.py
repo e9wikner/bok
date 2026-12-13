@@ -69,6 +69,14 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_days: int = 7
 
+    # Passkeys (WebAuthn, `services/passkey.py`). Off while either is empty.
+    # The RP ID is the web UI's host name (e.g. `hubbabubba.tailnet.ts.net`),
+    # the origin its HTTPS URL; a browser only offers a passkey over HTTPS.
+    # Several origins may be given comma-separated.
+    webauthn_rp_id: str = os.getenv("WEBAUTHN_RP_ID", "")
+    webauthn_origins: str = os.getenv("WEBAUTHN_ORIGIN", "")
+    webauthn_rp_name: str = os.getenv("WEBAUTHN_RP_NAME", "Bok")
+
     # Security
     debug: bool = os.getenv("DEBUG", "False").lower() == "true"
     cors_origins: str = os.getenv("CORS_ORIGINS", "http://localhost:3000")
@@ -149,6 +157,11 @@ class Settings(BaseSettings):
             ("JWT_SECRET", self.jwt_secret, DEFAULT_JWT_SECRET),
         ]
         return [name for name, value, default in checks if value == default]
+
+    @property
+    def webauthn_origins_list(self) -> list[str]:
+        """Return the origins a passkey may be used from."""
+        return [o.strip() for o in self.webauthn_origins.split(",") if o.strip()]
 
     @property
     def cors_origins_list(self) -> list[str]:

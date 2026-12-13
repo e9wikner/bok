@@ -1,15 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { Shield } from "lucide-react";
+import { arAvbrutet, passkeyPaslagen, passkeyStod } from "@/lib/passkey";
+import { KeyRound, Shield } from "lucide-react";
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, loginWithPasskey } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Knappen visas bara när både webbläsaren (HTTPS, WebAuthn) och servern kan.
+  const [passkey, setPasskey] = useState(false);
+
+  useEffect(() => {
+    if (!passkeyStod()) return;
+    let aktiv = true;
+    void passkeyPaslagen().then((pa) => aktiv && setPasskey(pa));
+    return () => {
+      aktiv = false;
+    };
+  }, []);
+
+  const handlePasskey = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      await loginWithPasskey();
+    } catch (err: unknown) {
+      if (!arAvbrutet(err)) {
+        setError(err instanceof Error ? err.message : "Inloggning med passkey misslyckades");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,6 +110,25 @@ export default function LoginPage() {
             {loading ? "Loggar in…" : "Logga in"}
           </button>
         </form>
+
+        {passkey && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <div className="h-px flex-1 bg-border" />
+              eller
+              <div className="h-px flex-1 bg-border" />
+            </div>
+            <button
+              type="button"
+              onClick={() => void handlePasskey()}
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 rounded-md border border-input px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50 transition-colors"
+            >
+              <KeyRound className="h-4 w-4" />
+              Logga in med passkey
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -29,6 +29,7 @@ import { lasApi } from "@/lib/skal/las";
 import { dropzoneStatus } from "@/lib/skal/dropzone";
 import { ANSTALLDA_NYCKEL, anstalldaApi, anstalldaStatus } from "@/lib/skal/anstallda";
 import { FORETAGET_NYCKEL, foretagetApi, foretagetStatus } from "@/lib/skal/foretaget";
+import { PASSKEYS_NYCKEL, passkeyApi, passkeyStatus } from "@/lib/passkey";
 import { granskningApi, granskningStatus, rapporterNyckel } from "@/lib/skal/granskning";
 import { instruktionNyckel, instruktionStatus, instruktionerApi } from "@/lib/skal/instruktioner";
 import { KONTOPLAN_NYCKEL, kontoplanApi, kontoplanStatus } from "@/lib/skal/kontoplan";
@@ -172,6 +173,13 @@ export function useVyer(
   const foretaget = useQuery({
     queryKey: FORETAGET_NYCKEL,
     queryFn: foretagetApi.hamta,
+    enabled: installningar,
+    staleTime: 60 * 1000,
+  });
+  // Passkeys, till statusraden; samma nyckel som `InloggningVy`.
+  const passkeys = useQuery({
+    queryKey: PASSKEYS_NYCKEL,
+    queryFn: passkeyApi.lista,
     enabled: installningar,
     staleTime: 60 * 1000,
   });
@@ -418,6 +426,7 @@ export function useVyer(
     "installningar.kontoplan": statusrad(kontoplanStatus(kontoplan.data, kontoplan.isError)),
     "installningar.revisionslogg": statusrad(revisionsloggStatus(senasteLogg.data, senasteLogg.isError)),
     "installningar.foretaget": statusrad(foretagetStatus(foretaget.data, foretaget.isError)),
+    "installningar.inloggning": statusrad(passkeyStatus(passkeys.data, passkeys.isError)),
     "installningar.kunder": statusrad(kunderStatus(kunder.data, artiklar.data, kunder.isError || artiklar.isError)),
     // Vyn visar själv statusen för den del som står framme (`InstruktionerVy`).
     "installningar.instruktioner": statusrad(instruktionStatus(bokforingsregler.data, bokforingsregler.isError)),
