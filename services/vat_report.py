@@ -104,6 +104,27 @@ BOX_LAYOUT = 2
 # Reverse-charge accounts (migration 045) and the box each one fills.
 REVERSE_CHARGE_BOXES = {"2614": "30", "4535": "21", "4531": "22"}
 
+# The <Moms> children of eSKDUpload DTD 6.0 that the declaration fills, in the
+# DTD's order. The DTD is a fixed sequence of optional elements (ruta 05, 06,
+# 07, 08, 20-24, 50, 35-42, 10-12, 30-32, 60-62, 48, 49), so a file with the
+# right tags in another order is rejected on upload. Order as in Skatteverket's
+# sample file for version 6.0. Tags for boxes the declaration does not fill
+# (20, 23, 24, 50, 35-41, 31, 32, 60-62) are left out.
+ESKD_MOMS_TAGS: Tuple[Tuple[str, str], ...] = (
+    ("ForsMomsEjAnnan", "sales_25"),  # 05
+    ("UttagMoms", "sales_12"),  # 06
+    ("UlagMargbesk", "sales_6"),  # 07
+    ("HyrinkomstFriv", "sales_exempt"),  # 08
+    ("InkopTjanstAnnatEg", "purchases_services_eu"),  # 21
+    ("InkopTjanstUtomEg", "purchases_services_non_eu"),  # 22
+    ("ForsOvrigt", "sales_other"),  # 42
+    ("MomsUtgHog", "vat_out_25"),  # 10
+    ("MomsUtgMedel", "vat_out_12"),  # 11
+    ("MomsUtgLag", "vat_out_6"),  # 12
+    ("MomsInkopUtgHog", "vat_out_reverse_25"),  # 30
+    ("MomsIngAvdr", "vat_in"),  # 48
+)
+
 
 def _to_sek(value_ore: int) -> int:
     """Round öre to whole SEK, matching Skatteverket export files."""
@@ -280,32 +301,8 @@ class VatReportService:
             f"\t\t<Period>{escape(period)}</Period>",
         ]
 
-        tag_values = [
-            ("ForsMomsEjAnnan", decl.sales_25),
-            ("MomsUtgHog", decl.vat_out_25),
-            ("MomsIngAvdr", decl.vat_in),
-        ]
-        if decl.sales_12:
-            tag_values.append(("UttagMoms", decl.sales_12))
-        if decl.sales_6:
-            tag_values.append(("UlagMargbesk", decl.sales_6))
-        if decl.sales_exempt:
-            tag_values.append(("HyrinkomstFriv", decl.sales_exempt))
-        if decl.sales_other:
-            tag_values.append(("ForsOvrigt", decl.sales_other))
-        if decl.vat_out_12:
-            tag_values.append(("MomsUtgMedel", decl.vat_out_12))
-        if decl.vat_out_6:
-            tag_values.append(("MomsUtgLag", decl.vat_out_6))
-        if decl.purchases_services_eu:
-            tag_values.append(("InkopTjanstAnnatEg", decl.purchases_services_eu))
-        if decl.purchases_services_non_eu:
-            tag_values.append(("InkopTjanstUtomEg", decl.purchases_services_non_eu))
-        if decl.vat_out_reverse_25:
-            tag_values.append(("MomsInkopUtgHog", decl.vat_out_reverse_25))
-
-        for tag, value in tag_values:
-            amount = _to_sek(value)
+        for tag, attr in ESKD_MOMS_TAGS:
+            amount = _to_sek(getattr(decl, attr))
             if amount:
                 lines.append(f"\t\t<{tag}>{amount}</{tag}>")
 

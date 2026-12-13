@@ -79,7 +79,10 @@ Facit för underlagspasset är beslutat i D1–D6. Besluten och motiveringen st�
 bokföringsinstruktionerna v5:
 
 - D1: programvara och molntjänster på 6500.
-- D2: tjänster från utanför EU bokförs utan moms.
+- D2: tjänster från utanför EU bokförs utan moms. Ändrat 2026-12-13 (#70):
+  omvänd skattskyldighet enligt systeminstruktionen, och de åtta fallen i
+  `cases.json` väntar sig 2645/2614 och 4531/4598. Det gamla facit ligger i
+  `cases.json.pre-issue70`, så resultaten ovan räknades mot det.
 - D3: kronbeloppet tas från kvittot eller filnamnet, annars avstår agenten.
 - D4: telefoni, internet och domäner på 6200.
 - D5: lön på 7210/2710/2820 och arbetsgivaravgift på 7510/2730.

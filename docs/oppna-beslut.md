@@ -74,13 +74,16 @@ Det här är kontroller, inte beslut. De kräver en människa, och den första e
 12. **Moms på tjänster köpta utanför EU** är löst framåt (migration 045). Instruktionen har
     ett beslutsträd för köp från säljare utanför Sverige. En tjänst enligt huvudregeln bokförs
     med omvänd skattskyldighet: 2645/2614 för momsen och 4535 (EU) eller 4531 (utanför EU) mot
-    4598 för underlaget. `services/vat_report.py` fyller ruta 21, 22, 30 och 48. Kvar är:
-    - Bokfört 2026 är inkonsekvent (A5, A6 utan moms; A8 bara ingående moms; A20 mot 2650;
-      övriga 2610/2640) och rättas med B-verifikationer.
-    - Företagets egna agentinstruktioner kan fortfarande säga "utan moms" (v5, regel D2/D3)
-      och måste i så fall skrivas om.
-    - eSKD-taggarna för ruta 21, 22 och 30 (`InkopTjanstAnnatEg`, `InkopTjanstUtomEg`,
-      `MomsInkopUtgHog`) är inte kontrollerade mot Skatteverkets DTD.
+    4598 för underlaget. `services/vat_report.py` fyller ruta 21, 22, 30 och 48, och
+    eSKD-filen skriver taggarna i DTD:ns ordning (#70). Bokfört 2026 följer regeln, och
+    bolagets instruktion har ingen regel om utan moms; "A5, A6, A20" var fall i
+    modellutvärderingen, vars facit nu också följer regeln. Kvar är:
+    - A13 (2026-02-07, Anthropic API-krediter) har svensk moms på kvittot och är bokförd
+      med 11,31 kr ingående moms på 2640. Säljaren är utländsk, så felaktigt debiterad
+      moms är inte avdragsgill. Rättelsen ligger som förslag på A13 och väntar på en
+      människas godkännande. Systeminstruktionens fall 5 gäller nu bara svenska säljare.
+    - Claude Pro saknas för januari, februari, april–juli och december 2026. Antingen
+      fanns ingen prenumeration, eller så har kvittona inte kommit in.
     - Import av varor (ruta 50/60) och varor från EU (ruta 20) stöds inte.
 
 ## underlag-ersatt: val som gjordes i bygget, att bekräfta
