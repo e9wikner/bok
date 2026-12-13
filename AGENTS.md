@@ -35,6 +35,15 @@ Interactive API reference: `http://localhost:8000/docs`, schema at
 `/openapi.json`. There is no hand-maintained endpoint document — the generated
 schema is the reference.
 
+## Worktrees
+
+Worktrees live in `.claude/worktrees/<name>` (`claude -w <name>`). In a new one:
+
+```bash
+ln -s ../../../venv venv                                     # share the main venv
+export DATABASE_URL=sqlite:////tmp/bok-$(basename "$PWD").db # else all checkouts share /tmp/bokfoering.db
+```
+
 ## Append-only storage — the rule to not break
 
 Posted vouchers are **never** modified or deleted. Enforced in three places, on

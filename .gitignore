@@ -22,7 +22,7 @@ wheels/
 htmlcov/
 tmp/
 .venv/
-venv/
+venv
 ENV/
 env/
 .vscode/
@@ -40,3 +40,5 @@ bokfoering.db
 dropzone/
 
 .claude/settings.local.json
+
+.claude/worktrees/

@@ -79,4 +79,19 @@ black . && isort . && flake8 && mypy .
 cd frontend-v3 && npm run lint
 ```
 
+### Parallellt arbete i worktrees
+
+Varje gren kan checkas ut i en egen worktree under `.claude/worktrees/`
+(ignoreras av git). Med Claude Code: `claude -w <namn>`. För hand:
+
+```bash
+git worktree add .claude/worktrees/<namn> -b <gren>
+cd .claude/worktrees/<namn>
+ln -s ../../../venv venv                                     # dela huvudkatalogens venv
+export DATABASE_URL=sqlite:////tmp/bok-$(basename "$PWD").db # annars delar alla kataloger /tmp/bokfoering.db
+cd frontend-v3 && npm install                                # bara vid frontendarbete
+
+git worktree remove .claude/worktrees/<namn>                 # städa bort när grenen är klar
+```
+
 Arkitektur, invarianter och konventioner: [AGENTS.md](AGENTS.md).
