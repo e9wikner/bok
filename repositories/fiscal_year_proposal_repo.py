@@ -95,6 +95,16 @@ class FiscalYearProposalRepository:
         return FiscalYearProposalRepository._to_proposal(row) if row else None
 
     @staticmethod
+    def exists_for(start_date: date, end_date: date) -> bool:
+        """Whether a card was ever raised for the year, whatever its fate."""
+        row = db.execute(
+            "SELECT 1 FROM fiscal_year_proposals "
+            "WHERE start_date = ? AND end_date = ? LIMIT 1",
+            (start_date, end_date),
+        ).fetchone()
+        return row is not None
+
+    @staticmethod
     def list_pending() -> List[FiscalYearProposal]:
         rows = db.execute(
             "SELECT * FROM fiscal_year_proposals WHERE status = 'pending' "

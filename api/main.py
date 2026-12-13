@@ -52,7 +52,8 @@ from services import agent_runtime, dropzone, payroll_auto
 async def lifespan(app: FastAPI):
     """Run folder pickup and the agent runtime alongside the API when
     enabled, and the payment-day payroll booking (`services/payroll_auto.py`,
-    which does nothing until a human turns it on).
+    which does nothing until a human turns it on). The payroll thread also
+    raises the card for next fiscal year a month before this one ends.
 
     Both are threads in this process rather than a second container:
     `db.Database` already hands out thread-local SQLite connections with WAL on,
