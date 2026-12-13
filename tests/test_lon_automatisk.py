@@ -199,6 +199,26 @@ def test_a_locked_period_leaves_the_payslip_unbooked(employee):
     assert PayrollAutoService().run_due(today=date(2026, 3, 26)) is None
 
 
+def test_january_without_a_fiscal_year_waits_and_books_once_it_exists(employee):
+    """Issue #69: no year holds the payment day, so nothing is created; the
+    first check after a human creates the year books the month."""
+    _record(True, date(2026, 12, 1))
+    auto = PayrollAutoService()
+
+    assert auto.run_due(today=date(2027, 1, 25)) is None
+    assert PayrollService().runs.list_for_period(2027, 1) == []
+    assert db.execute("SELECT COUNT(*) FROM payslips").fetchone()[0] == 0
+
+    FiscalYearService().create(date(2027, 1, 1), date(2027, 12, 31), actor="stefan")
+    result = auto.run_due(today=date(2027, 1, 27))
+
+    assert result is not None and result["errors"] == []
+    assert result["run"].payment_date == date(2027, 1, 25)
+    voucher = VoucherRepository.get(result["payslips"][0].voucher_id)
+    assert voucher.status.value == "posted"
+    assert voucher.date == date(2027, 1, 25)
+
+
 # -- the bank statement afterwards -----------------------------------------
 
 

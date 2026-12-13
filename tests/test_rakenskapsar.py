@@ -663,3 +663,73 @@ def test_a_card_for_a_year_that_does_not_exist_waits_in_its_threads_year(
     assert [d.id for d in listed] == [card.id]
     assert total == 1
     assert service.count_waiting(VOUCHERS_VIEW, fiscal_year=year_2026) == 1
+
+
+# --- ahead of the turn of the year (issue #69) ---------------------------------
+
+
+def _ahead(today: date):
+    from services.fiscal_year_proposal import FiscalYearProposalService
+
+    return FiscalYearProposalService().propose_next_year(today=today)
+
+
+def test_next_year_is_not_proposed_before_december(year_2026):
+    assert _ahead(date(2026, 11, 30)) is None
+    assert FiscalYearProposalRepository.list_pending() == []
+
+
+def test_from_december_the_server_proposes_next_year_in_verifikationer(year_2026):
+    result = _ahead(date(2026, 12, 1))
+
+    assert result is not None
+    assert (result["start_date"], result["end_date"]) == ("2027-01-01", "2027-12-31")
+    assert result["waiting_source_ids"] == []
+    decision = DecisionRepository.get(result["decision_id"])
+    thread = ThreadRepository.find(VOUCHERS_VIEW, year_2026.id)
+    assert decision.thread_id == thread.id
+    assert decision.title == "Skapa räkenskapsår 2027-01-01 – 2027-12-31?"
+    assert "2026-12-31" in decision.reason and "lön" in decision.reason
+    assert decision.source_kind is None
+    # Proposing is not creating: that stays a human's press.
+    assert FiscalYearService.containing(date(2027, 1, 1)) is None
+
+
+def test_at_most_one_card_a_year_even_once_declined(client, auth_headers, year_2026):
+    first = _ahead(date(2026, 12, 1))
+    assert _ahead(date(2026, 12, 2)) is None
+
+    decision = DecisionRepository.get(first["decision_id"])
+    _answer(client, auth_headers, decision.id, option_id=decision.options[1].id)
+
+    assert _ahead(date(2026, 12, 3)) is None
+    assert len(DecisionRepository.list_decisions(view_key=VOUCHERS_VIEW)) == 1
+
+
+def test_a_card_an_underlag_already_raised_counts(year_2026, intake_dir):
+    _propose(date(2027, 1, 15), [_upload().id])
+    assert _ahead(date(2026, 12, 1)) is None
+
+
+def test_nothing_is_proposed_when_next_year_exists(year_2026):
+    FiscalYearService().create(date(2027, 1, 1), date(2027, 12, 31), actor="test")
+    assert _ahead(date(2026, 12, 1)) is None
+
+
+def test_nothing_is_proposed_when_no_year_holds_today(test_db):
+    assert _ahead(date(2026, 12, 1)) is None
+
+
+def test_pressing_create_on_the_servers_card_makes_the_year(
+    client, auth_headers, year_2026
+):
+    decision = DecisionRepository.get(_ahead(date(2026, 12, 1))["decision_id"])
+    response = _answer(
+        client, auth_headers, decision.id, option_id=decision.options[0].id
+    )
+    assert response.status_code == 202
+    created = FiscalYearService.containing(date(2027, 1, 1))
+    assert (created.start_date, created.end_date) == (
+        date(2027, 1, 1),
+        date(2027, 12, 31),
+    )

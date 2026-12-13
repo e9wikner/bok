@@ -17,9 +17,17 @@ Two ways in, both resting on a human's press:
 The agent never reaches either: the choice and the button are `human_only`,
 and `skapa_lonekorning` still only creates payslips, booked by a card.
 
-A payslip that cannot be booked (a locked period, no fiscal year) stays
-generated and unbooked; the card (`foresla_lonebokforing`) books it later.
-The button refuses up front instead, so the human can fix it first.
+A payment day with no fiscal year to book in creates nothing: the month
+waits, and is booked on the first check after a human creates the year (the
+card the server raises a month ahead, `propose_next_year`), as long as that
+is still in the month. Later, the button books it. A payslip that cannot be
+booked for another reason (a locked period) stays generated and unbooked; the
+card (`foresla_lonebokforing`) books it later. The button refuses up front
+instead, so the human can fix it first.
+
+The same thread raises the card for next fiscal year
+(`FiscalYearProposalService.propose_next_year`): it is the server's one
+clock.
 """
 
 import logging
@@ -104,6 +112,19 @@ class PayrollAutoService:
             return None
         if not self.payroll.settings.list_active():
             return None
+        try:
+            self.payroll.check_payment_date_booking(payment_date)
+        except ValidationError as exc:
+            # A locked period goes ahead: the payslip stays unbooked and the
+            # card books it once the period is unlocked.
+            if exc.code == "period_not_found":
+                logger.warning(
+                    "Payroll %d-%02d waits: no fiscal year holds the payday %s",
+                    today.year,
+                    today.month,
+                    payment_date.isoformat(),
+                )
+                return None
         return self.create_and_book(
             today.year, today.month, payment_date, actor=AUTO_ACTOR
         )
@@ -186,7 +207,9 @@ class PayrollAutoService:
 
 
 class PayrollScheduler:
-    """Calls `PayrollAutoService.run_due` on an interval. One process runs
+    """Calls `PayrollAutoService.run_due` and
+    `FiscalYearProposalService.propose_next_year` on an interval, each
+    failing on its own. One process runs
     the API (uvicorn without workers); two would still not book a month
     twice, since `payroll_runs` is unique per month and payment date."""
 
@@ -226,6 +249,18 @@ class PayrollScheduler:
                     )
             except Exception:
                 logger.exception("Automatic payroll booking failed")
+            try:
+                from services.fiscal_year_proposal import FiscalYearProposalService
+
+                proposal = FiscalYearProposalService().propose_next_year()
+                if proposal:
+                    logger.info(
+                        "Next fiscal year %s - %s proposed",
+                        proposal["start_date"],
+                        proposal["end_date"],
+                    )
+            except Exception:
+                logger.exception("Proposing next fiscal year failed")
             self._stop.wait(CHECK_INTERVAL_SECONDS)
 
 

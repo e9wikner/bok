@@ -8,7 +8,12 @@ decision card in the thread with two options, "Skapa räkenskapsåret" and
 agent's own checked by `validate_new`) and are stored with the card
 (migration 041), so the year created is exactly the one the human saw.
 
-Both entry points reach it. In a thread turn the card goes in that thread. The
+Three entry points reach it. The third is the server itself: a month before
+the current year ends, `propose_next_year` raises the card for the year after
+it, so January's salaries and underlag have a year to go in. It does so once
+per year: a card already raised for that year, answered or not, is left be.
+
+The two others are the agent's. In a thread turn the card goes in that thread. The
 intake pass (a dropzone file) has no thread, so the card goes in the current
 fiscal year's Verifikationer thread, and the file waits: it is out of the
 pass's queue until the card is answered, so it neither ends in `_Problem/` nor
@@ -28,7 +33,7 @@ Layering (AGENTS.md): no SQL here, no HTTP.
 """
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Sequence
 
 from config import settings
@@ -40,7 +45,7 @@ from repositories.decision_repo import DecisionRepository
 from repositories.fiscal_year_proposal_repo import FiscalYearProposalRepository
 from repositories.intake_repo import IntakeRepository
 from repositories.thread_repo import ThreadRepository
-from services.fiscal_years import FiscalYearService
+from services.fiscal_years import FiscalYearService, add_months
 from services.thread_stream import publish_posts
 
 logger = logging.getLogger(__name__)
@@ -49,6 +54,12 @@ logger = logging.getLogger(__name__)
 VOUCHERS_VIEW = ThreadViewKey.BOCKER_VERIFIKATIONER.value
 
 CREATE_OPTION_TITLE = "Skapa räkenskapsåret"
+
+#: `created_by` of the card the server raises ahead of the turn of the year.
+AHEAD_ACTOR = "server"
+
+#: How long before the current year ends the server proposes the next one.
+AHEAD_MONTHS = 1
 
 #: Underlag not yet booked, whose date can still keep them out of the books.
 _UNBOOKED_STATUSES = (
@@ -78,6 +89,7 @@ class FiscalYearProposalService:
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
         actor: str,
+        ahead: bool = False,
     ) -> Dict[str, Any]:
         """Raise the card, or join the one already pending for the year.
 
@@ -85,6 +97,8 @@ class FiscalYearProposalService:
         in the Verifikationer thread. A pending card whose decision is still
         open gets the new underlag and is answered once, for all of them; one
         answered in free text is superseded by a new card carrying them over.
+        `ahead` is the server's own card for next year (`propose_next_year`),
+        worded for a year coming rather than for an underlag.
         """
         sources = self._sources(source_ids)
         start, end = self._dates(document_date, start_date, end_date)
@@ -105,7 +119,9 @@ class FiscalYearProposalService:
             carried = existing.source_ids
 
         seq_before = ThreadRepository.last_seq(target.id)
-        decision = self._raise_card(target, start, end, document_date, sources, actor)
+        decision = self._raise_card(
+            target, start, end, document_date, sources, actor, ahead=ahead
+        )
         try:
             with db.transaction():
                 proposal = FiscalYearProposalRepository.create(
@@ -138,6 +154,28 @@ class FiscalYearProposalService:
         stored = FiscalYearProposalRepository.get(proposal.id)
         assert stored is not None
         return self._result(stored, existing_card=False)
+
+    # -- ahead of the turn of the year --------------------------------------
+
+    def propose_next_year(self, today: Optional[date] = None) -> Optional[dict]:
+        """Raise the card for the year after the current one, from a month
+        before the current one ends. `None` when it is too early, the year
+        exists, or a card for it was already raised."""
+        today = today or date.today()
+        current = self.fiscal_years.containing(today)
+        if current is None:
+            return None
+        next_start = current.end_date + timedelta(days=1)
+        if today < add_months(next_start, -AHEAD_MONTHS):
+            return None
+        if self.fiscal_years.containing(next_start) is not None:
+            return None
+        start, end = self.fiscal_years.suggest(next_start)
+        if FiscalYearProposalRepository.exists_for(start, end):
+            return None
+        return self.propose(
+            None, document_date=next_start, actor=AHEAD_ACTOR, ahead=True
+        )
 
     # -- the press ---------------------------------------------------------
 
@@ -355,6 +393,7 @@ class FiscalYearProposalService:
         document_date: date,
         sources: list,
         actor: str,
+        ahead: bool = False,
     ) -> Decision:
         from services.decision_service import DecisionService
 
@@ -370,18 +409,37 @@ class FiscalYearProposalService:
             if years and start > years[-1].end_date
             else "Det slutar dagen innan det första räkenskapsåret börjar"
         )
-        return DecisionService().create(
-            thread,
-            title=f"Skapa räkenskapsår {_span(start, end)}?",
-            reason=(
+        if ahead:
+            reason = (
+                f"Räkenskapsåret slutar {(start - timedelta(days=1)).isoformat()}"
+                ", och nästa år finns inte än. Utan det kan varken lön eller "
+                "underlag från den "
+                f"{start.isoformat()} bokföras."
+            )
+            consequence = (
+                "Året skapas med en period per månad, och det som dateras i "
+                "det kan bokföras."
+            )
+            decline = (
+                "Inget räkenskapsår skapas nu. Frågan kommer tillbaka "
+                "när ett underlag är daterat i året."
+            )
+        else:
+            reason = (
                 f"{subject} {document_date.isoformat()}, och det datumet ligger "
                 "inte i något räkenskapsår. Utan räkenskapsår kan det inte "
                 "bokföras."
-            ),
-            consequence=(
+            )
+            consequence = (
                 "Året skapas med en period per månad, och underlaget bokförs "
                 "sedan i det."
-            ),
+            )
+            decline = "Inget räkenskapsår skapas, och underlaget bokförs inte."
+        return DecisionService().create(
+            thread,
+            title=f"Skapa räkenskapsår {_span(start, end)}?",
+            reason=reason,
+            consequence=consequence,
             kind="approval",
             source=(
                 {"kind": "intake_source", "id": sources[0].id, "date": document_date}
@@ -396,8 +454,7 @@ class FiscalYearProposalService:
                 },
                 {
                     "title": DECLINE_OPTION_TITLE,
-                    "rationale": "Inget räkenskapsår skapas, och underlaget "
-                    "bokförs inte.",
+                    "rationale": decline,
                     "is_exit": True,
                 },
             ],
