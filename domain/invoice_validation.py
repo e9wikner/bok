@@ -91,30 +91,6 @@ class InvoiceValidator:
             )
 
     @staticmethod
-    def validate_can_create_credit_note(invoice: Invoice, amount: int) -> None:
-        """Check if credit note can be created."""
-        if invoice.status == InvoiceStatus.DRAFT:
-            raise ValidationError(
-                code="invoice_not_sent",
-                message="Cannot credit unsent invoice",
-                details="send invoice first",
-            )
-
-        if amount <= 0:
-            raise ValidationError(
-                code="invalid_amount",
-                message="Credit note amount must be positive",
-                details="amount > 0",
-            )
-
-        if amount > invoice.amount_inc_vat:
-            raise ValidationError(
-                code="overcredit",
-                message="Credit note cannot exceed original invoice amount",
-                details=f"invoice_total: {invoice.amount_inc_vat}, credit: {amount}",
-            )
-
-    @staticmethod
     def _validate_totals(invoice: Invoice) -> None:
         """Validate that invoice totals match row sum."""
         total_ex_vat = sum(row.amount_ex_vat for row in invoice.rows)

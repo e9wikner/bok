@@ -119,20 +119,3 @@ class Payment:
     notes: Optional[str] = None
     created_at: datetime = field(default_factory=datetime.now)
     created_by: str = "system"
-
-
-@dataclass
-class CreditNote:
-    """Kreditfaktura (credit note / refund)."""
-
-    id: str
-    credit_note_number: str
-    invoice_id: str  # Reference to original invoice
-    reason: str  # Reason for credit (e.g., "Return", "Discount", "Correction")
-    amount_ex_vat: int  # In öre
-    vat_amount: int  # In öre
-    amount_inc_vat: int  # In öre
-    credit_date: date
-    voucher_id: Optional[str] = None  # Linked to accounting voucher
-    created_at: datetime = field(default_factory=datetime.now)
-    created_by: str = "system"
