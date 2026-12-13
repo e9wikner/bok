@@ -62,6 +62,12 @@ def _bokslut_entry():
     return BokslutEntryService
 
 
+def _abstention():
+    from services.abstention_card import AbstentionCardService
+
+    return AbstentionCardService
+
+
 def _agreement():
     from services.agreement_booking import AgreementBookingService
 
@@ -85,6 +91,10 @@ _CARDS = (
     # `foresla_avtalsbokforing`: a yes puts the underlag back in the queue,
     # the standing yes also approves it for the fiscal year.
     _Card(_agreement, "an agreement booking is approved by a logged-in user"),
+    # `registrera_avstaende` with alternatives: an alternative or free text
+    # puts the underlag back in the queue with the answer; the exit records
+    # it as failed.
+    _Card(_abstention),
     # `foresla_bokslutsposter`: the periodiseringsfond choice lays out the
     # set-aside or goes on to the tax.
     _Card(_bokslut_entry, "a closing choice is made by a logged-in user"),

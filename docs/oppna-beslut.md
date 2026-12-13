@@ -64,13 +64,13 @@ Det här är kontroller, inte beslut. De kräver en människa, och den första e
     - Headern visar `BokAi` i stället för bolagsnamnet.
     - Bokslut-sidan säger alltid `Inget väntar`.
     - `AgentStatus` syns bara som `pausad` på mobilen.
-11. **Avstående i intagspasset som riktiga beslut med alternativ.** I dag blir ett avstående
-    `failed` och syns som ett syntetiskt `intake:`-beslut utan alternativ. Raden tas upp i
-    chatten (`BeslutFokus`) med `Försök igen` och `Svara agenten`, men människan formulerar
-    själv svaret. Nästa steg är att passet skapar ett `decisions`-kort med 2–3 alternativ i
-    Verifikationers tråd, så att svaret blir ett klick (`POST /decisions/{id}/answer`), och att
-    likartade avstånden kan grupperas. Formuleringen av alternativen ska först stå i
-    instruktionen.
+11. ~~**Avstående i intagspasset som riktiga beslut med alternativ.**~~ Löst (#73, migration
+    060). Passet ger `registrera_avstaende` 2–3 alternativ, och servern lägger fram dem som
+    ett beslutskort i Verifikationers tråd med en väg ut sist (`services/abstention_card.py`).
+    Underlaget väntar utanför kön. Ett tryck, eller ett fritextsvar, lägger tillbaka det i
+    kön med svaret som vägledning, och vägen ut gör det till ett avstående som förut. Ett
+    likartat avstående läggs till ett väntande kort (`join_decision_id`). Formuleringen står i
+    "Avstå med alternativ" i `docs/to_agent/02_bokforingsprocess.md`.
 12. **Moms på tjänster köpta utanför EU** är löst framåt (migration 045). Instruktionen har
     ett beslutsträd för köp från säljare utanför Sverige. En tjänst enligt huvudregeln bokförs
     med omvänd skattskyldighet: 2645/2614 för momsen och 4535 (EU) eller 4531 (utanför EU) mot

@@ -220,6 +220,21 @@ def _agreement_answer(source: IntakeSource) -> Optional[str]:
     return AgreementBookingService().status_line(source.id)
 
 
+def _abstention_answer(source: IntakeSource) -> Optional[str]:
+    """What the human answered on an abstention card (migration 060)."""
+    from services.abstention_card import AbstentionCardService
+
+    return AbstentionCardService().status_line(source.id)
+
+
+def _pending_abstention_cards() -> Optional[str]:
+    """The abstention cards still waiting, so a similar abstention joins one
+    (migration 060)."""
+    from services.abstention_card import AbstentionCardService
+
+    return AbstentionCardService().pending_cards_text()
+
+
 def build_user_turn(
     source: IntakeSource,
     content_block: ContentBlock,
@@ -251,6 +266,9 @@ def build_user_turn(
     reimbursement_answer = _reimbursement_answer(source)
     if reimbursement_answer:
         metadata_text += f"- utläggskontroll: {reimbursement_answer}\n"
+    abstention_answer = _abstention_answer(source)
+    if abstention_answer:
+        metadata_text += f"- svar på avstående: {abstention_answer}\n"
     if extra_text:
         # A follow-up (`AgentWorker`): the text says what to book.
         metadata_text += f"\n{extra_text}\n"
@@ -258,6 +276,13 @@ def build_user_turn(
         agreement_answer = _agreement_answer(source)
         if agreement_answer:
             metadata_text += f"- avtalsbokföring: {agreement_answer}\n"
+        pending_cards = _pending_abstention_cards()
+        if pending_cards:
+            metadata_text += (
+                "\nVäntande avståenden (gäller samma fråga detta underlag, "
+                "avstå med join_decision_id i stället för nya alternativ):\n"
+                f"{pending_cards}\n"
+            )
     return [
         {
             "role": "user",

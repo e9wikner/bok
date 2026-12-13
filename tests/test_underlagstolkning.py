@@ -2285,9 +2285,11 @@ def test_u6_voucher_candidate_row_is_one_posted_voucher_any_window(
 # deliberately rewords `be_om_beslut` and `foresla_verifikation`. Re-taken
 # again for the period lock, which rewords `las_perioder`, and for migration
 # 045, which adds `comment` and `valuta` to `posta_verifikation`. Re-taken
-# when the argument models' docstrings lost their spec citations.
+# when the argument models' docstrings lost their spec citations. Re-taken
+# when `registrera_avstaende` got `options` and `join_decision_id` (#73,
+# migration 060).
 _FIRST_ELEVEN_SHA256 = (
-    "ba76d70c950cecdb93b10bd2881ea398f41cf27b0676bb2dd6541b855d911fdd"
+    "ecdab926a01a4eb8e8c1a98ba9262b27a868cba27a695543b51ad0286706bf26"
 )
 
 

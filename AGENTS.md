@@ -149,6 +149,13 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
   append-only (migration 051) and undone by a revocation row
   (`services/underlag_waiver.py`). The matching reads `MISSING_DOCUMENT_SQL`,
   which ignores waivers.
+- **An abstention in the intake pass is a card with alternatives.**
+  `registrera_avstaende` with 2–3 `options` (`services/abstention_card.py`,
+  migration 060) raises a decision in Verifikationer with a server-added way
+  out. The underlag stays `pending` but out of the queue until the card is
+  answered. An alternative or free text puts it back in the queue, and the pass
+  reads the answer as guidance (`status_line`). The way out records it as
+  `failed`. A similar abstention joins a waiting card (`join_decision_id`).
 - **A fiscal year is created by a human's press, not by the agent.** An
   underlag dated outside every year gets a `foresla_rakenskapsar` decision card
   (`services/fiscal_year_proposal.py`, migration 041); the create option, answered

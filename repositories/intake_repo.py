@@ -8,6 +8,7 @@ from typing import Dict, List, Optional, Sequence
 from db.database import db
 from domain.models import IntakeProcessingAttempt, IntakeSource, VoucherIntakeSource
 from domain.types import IntakeSourceType, IntakeStatus
+from repositories.abstention_card_repo import NOT_WAITING_FOR_ABSTENTION_SQL
 from repositories.agreement_booking_repo import NOT_WAITING_FOR_AGREEMENT_SQL
 from repositories.dates import req_datetime
 from repositories.fiscal_year_proposal_repo import NOT_WAITING_FOR_FISCAL_YEAR_SQL
@@ -31,10 +32,13 @@ _NOT_IN_A_THREAD_SQL = (
 # the company paid it (a matching statement transaction).
 # Migration 048: the same for an agreement waiting on the card that asks
 # which statement transactions it is booked against.
+# Migration 060: the same for an underlag the pass abstained on with
+# alternatives, waiting on the card that lays them out.
 _PASS_QUEUE_SQL = (
     f"{_NOT_IN_A_THREAD_SQL} AND {NOT_WAITING_FOR_FISCAL_YEAR_SQL}"
     f" AND {NOT_WAITING_FOR_REIMBURSEMENT_SQL}"
     f" AND {NOT_WAITING_FOR_AGREEMENT_SQL}"
+    f" AND {NOT_WAITING_FOR_ABSTENTION_SQL}"
 )
 
 

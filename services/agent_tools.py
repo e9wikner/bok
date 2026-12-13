@@ -649,6 +649,32 @@ class ForeslaVerifikationArgs(BaseModel):
     )
 
 
+class AvstaendeAlternativ(BaseModel):
+    """Ett alternativ på ett avstående i intagspasset."""
+
+    title: str = Field(
+        ...,
+        description=(
+            'Kort och konkret, t.ex. "5410 Förbrukningsinventarier, 25 % '
+            'moms", "Privat utlägg" eller "Hör till A-118".'
+        ),
+    )
+    rationale: str = Field(
+        ..., description="En mening: varför alternativet kan vara det rätta."
+    )
+    guidance: str = Field(
+        ...,
+        description=(
+            "Vad passet ska göra när användaren väljer alternativet, så "
+            "konkret att det kan bokföras utan fler frågor: konto, momssats, "
+            "motkonto eller verifikationen underlaget ska kopplas till."
+        ),
+    )
+    recommended: bool = Field(
+        False, description="Högst ett alternativ får vara rekommenderat."
+    )
+
+
 class RegistreraAvstaendeArgs(BaseModel):
     """Registrera ett dokumenterat avstående för ett underlag i intagskön.
 
@@ -659,6 +685,23 @@ class RegistreraAvstaendeArgs(BaseModel):
     summary: str
     error_detail: str
     warnings: Optional[list[str]] = None
+    options: Optional[list[AvstaendeAlternativ]] = Field(
+        None,
+        description=(
+            "2-3 konkreta sätt att bokföra underlaget, det troligaste först. "
+            "Servern lägger fram dem som ett beslut i Verifikationer och "
+            "lägger själv till en väg ut sist. Underlaget väntar på svaret "
+            "och bokförs sedan med det valda alternativets guidance."
+        ),
+    )
+    join_decision_id: Optional[str] = Field(
+        None,
+        description=(
+            "Id för ett väntande avståendekort med samma fråga (samma "
+            "avsändare och samma skäl). Underlaget läggs till kortet och "
+            "bokförs med samma svar. Ange antingen detta eller options."
+        ),
+    )
 
 
 class BeOmBeslutSource(BaseModel):
@@ -1400,6 +1443,31 @@ def _run_registrera_avstaende(
     idempotency_key: Optional[str] = None,
     tool_context: Optional[Mapping[str, Any]] = None,
 ) -> dict:
+    """Without ``options`` the underlag is recorded as failed. With them
+    (or ``join_decision_id``) the abstention becomes a decision card with
+    alternatives that the underlag waits on (``services/abstention_card.py``).
+    A thread's own underlag is asked about in the thread instead."""
+    if args.options or args.join_decision_id:
+        if (tool_context or {}).get("thread") is not None:
+            raise ValidationError(
+                code="abstention_options_in_thread",
+                message="Alternatives on an abstention belong to the intake pass",
+                details=(
+                    "I en tråd: lägg fram frågan med be_om_beslut och dess "
+                    "alternativ i stället."
+                ),
+            )
+        from services.abstention_card import AbstentionCardService
+
+        return AbstentionCardService().abstain(
+            source_id=args.source_id,
+            summary=args.summary,
+            error_detail=args.error_detail,
+            options=[option.model_dump() for option in args.options or []],
+            join_decision_id=args.join_decision_id,
+            warnings=args.warnings,
+            actor=actor,
+        )
     attempt = IntakeService().record_failed(
         source_id=args.source_id,
         summary=args.summary,
@@ -2675,8 +2743,11 @@ _TOOL_SPECS: tuple[tuple[str, str, type[BaseModel], _ToolHandler], ...] = (
     (
         "registrera_avstaende",
         "Registrera ett dokumenterat avstående för ett underlag, med en "
-        "motivering till varför det inte gick att bokföra. Skapar aldrig "
-        "någon verifikation.",
+        "motivering till varför det inte gick att bokföra. Ge 2-3 konkreta "
+        "alternativ i options, så blir avståendet ett beslut i Verifikationer "
+        "som användaren svarar på med ett tryck; underlaget bokförs sedan med "
+        "svaret. Gäller samma fråga ett väntande avståendekort, ange dess id i "
+        "join_decision_id i stället. Skapar aldrig någon verifikation.",
         RegistreraAvstaendeArgs,
         _run_registrera_avstaende,
     ),
