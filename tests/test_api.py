@@ -310,7 +310,19 @@ REMOVED_ROUTES = {
     ("POST", "/api/v1/compliance/issues/{issue_id}/acknowledge"),
     ("POST", "/api/v1/compliance/issues/{issue_id}/resolve"),
     ("POST", "/api/v1/compliance/issues/{issue_id}/false-positive"),
+    # #71: booked a credit note with a random number and hardcoded accounts.
+    # A credit note is to be issued like an invoice (#76).
+    ("POST", "/api/v1/invoices/{invoice_id}/credit-note"),
 }
+
+
+def test_the_old_credit_note_route_is_gone(client, auth_headers):
+    response = client.post(
+        "/api/v1/invoices/any-invoice/credit-note",
+        headers=auth_headers,
+        json={"amount_ex_vat": 100, "reason": "x", "credit_date": "2026-03-20"},
+    )
+    assert response.status_code in (404, 405)
 
 
 def test_the_old_pages_routes_are_gone(client):

@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Dict, List, Optional
 
 from db.database import db
-from domain.invoice_models import CreditNote, Invoice, Payment
+from domain.invoice_models import Invoice, Payment
 from domain.invoice_validation import (
     InvoiceValidator,
     ValidationError,
@@ -14,7 +14,6 @@ from domain.invoice_validation import (
 from domain.types import AuditAction
 from repositories.audit_repo import AuditRepository
 from repositories.invoice_repo import (
-    CreditNoteRepository,
     InvoiceRepository,
     PaymentRepository,
 )
@@ -144,7 +143,6 @@ class InvoiceService:
     def __init__(self):
         self.invoices = InvoiceRepository()
         self.payments = PaymentRepository()
-        self.credits = CreditNoteRepository()
         self.vouchers = VoucherRepository()
         self.audit = AuditRepository()
 
@@ -432,105 +430,3 @@ class InvoiceService:
 
         ledger.post_voucher(voucher.id, actor=actor, _commit=False)
         self.payments.link_voucher(payment.id, voucher.id)
-
-    def create_credit_note(
-        self,
-        invoice_id: str,
-        amount_ex_vat: int,
-        reason: str,
-        credit_date: date,
-        period_id: Optional[str] = None,
-        actor: str = "system",
-        _commit: bool = True,
-    ) -> CreditNote:
-        """Create credit note for invoice."""
-        with unit_of_work(_commit):
-            invoice = self.invoices.get(invoice_id)
-            if not invoice:
-                raise ValidationError("invoice_not_found", "Invoice not found")
-
-            InvoiceValidator.validate_can_create_credit_note(invoice, amount_ex_vat)
-
-            # Calculate VAT (use average rate from original invoice)
-            original_rate = (
-                invoice.vat_amount / invoice.amount_ex_vat
-                if invoice.amount_ex_vat > 0
-                else 0
-            )
-            vat_amount = int(amount_ex_vat * original_rate)
-
-            # Create credit note
-            credit = self.credits.create(
-                invoice_id=invoice_id,
-                reason=reason,
-                amount_ex_vat=amount_ex_vat,
-                vat_amount=vat_amount,
-                credit_date=credit_date,
-                created_by=actor,
-            )
-
-            # Auto-book if period provided
-            if period_id:
-                self._create_credit_voucher(invoice, credit, period_id, actor)
-
-            # Log
-            self.audit.log(
-                entity_type="credit_note",
-                entity_id=credit.id,
-                action="created",
-                actor=actor,
-                payload={
-                    "invoice_number": invoice.invoice_number,
-                    "amount_inc_vat": credit.amount_inc_vat,
-                    "reason": reason,
-                },
-                _commit=False,
-            )
-
-        if _commit and period_id:
-            from services.ledger import run_statement_match_after_posting
-
-            run_statement_match_after_posting()
-
-        return credit
-
-    def _create_credit_voucher(
-        self, invoice: Invoice, credit: CreditNote, period_id: str, actor: str
-    ) -> None:
-        """Create accounting voucher for credit note."""
-        from services.ledger import LedgerService
-
-        ledger = LedgerService()
-
-        # Reverse original booking (credit note reduces receivables and revenue)
-        voucher = ledger.create_voucher(
-            series="B",
-            date=credit.credit_date,
-            period_id=period_id,
-            description=f"Credit note {credit.credit_note_number} - {credit.reason}",
-            rows_data=[
-                {
-                    "account": "3011",  # Revenue reversal (debit reduces revenue)
-                    "debit": credit.amount_ex_vat,
-                    "credit": 0,
-                    "description": "Kreditering försäljning",
-                },
-                {
-                    "account": "2610",  # VAT reversal (debit reduces VAT liability)
-                    "debit": credit.vat_amount,
-                    "credit": 0,
-                    "description": "Kreditering utgående moms",
-                },
-                {
-                    "account": "1510",  # Reduce receivables (credit)
-                    "debit": 0,
-                    "credit": credit.amount_inc_vat,
-                    "description": f"Kredit faktura {invoice.invoice_number}",
-                },
-            ],
-            created_by=actor,
-            _commit=False,
-        )
-
-        ledger.post_voucher(voucher.id, actor=actor, _commit=False)
-        self.credits.link_voucher(credit.id, voucher.id)

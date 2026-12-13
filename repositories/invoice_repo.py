@@ -9,7 +9,7 @@ from datetime import date, datetime
 from typing import Any, List, Optional
 
 from db.database import db
-from domain.invoice_models import CreditNote, Invoice, InvoiceRow, Payment
+from domain.invoice_models import Invoice, InvoiceRow, Payment
 from repositories.dates import as_date, as_datetime
 
 
@@ -589,90 +589,4 @@ class PaymentRepository:
         """Link payment to accounting voucher."""
         sql = "UPDATE payments SET voucher_id = ? WHERE id = ?"
         db.execute(sql, (voucher_id, payment_id))
-        return True
-
-
-class CreditNoteRepository:
-    """Manage credit notes."""
-
-    @staticmethod
-    def create(
-        invoice_id: str,
-        reason: str,
-        amount_ex_vat: int,
-        vat_amount: int,
-        credit_date: date,
-        created_by: str = "system",
-    ) -> CreditNote:
-        """Create credit note."""
-        credit_id = str(uuid.uuid4())
-        credit_number = (
-            f"CN-{credit_date.strftime('%Y%m%d')}-{str(uuid.uuid4())[:8].upper()}"
-        )
-        amount_inc_vat = amount_ex_vat + vat_amount
-
-        sql = """
-        INSERT INTO credit_notes (id, credit_note_number, invoice_id, reason, amount_ex_vat,
-                                 vat_amount, amount_inc_vat, credit_date, created_by, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """
-        now = datetime.now()
-        db.execute(
-            sql,
-            (
-                credit_id,
-                credit_number,
-                invoice_id,
-                reason,
-                amount_ex_vat,
-                vat_amount,
-                amount_inc_vat,
-                credit_date,
-                created_by,
-                now,
-            ),
-        )
-
-        return CreditNote(
-            id=credit_id,
-            credit_note_number=credit_number,
-            invoice_id=invoice_id,
-            reason=reason,
-            amount_ex_vat=amount_ex_vat,
-            vat_amount=vat_amount,
-            amount_inc_vat=amount_inc_vat,
-            credit_date=credit_date,
-            created_by=created_by,
-            created_at=now,
-        )
-
-    @staticmethod
-    def get(credit_id: str) -> Optional[CreditNote]:
-        """Get credit note by ID."""
-        sql = "SELECT * FROM credit_notes WHERE id = ? LIMIT 1"
-        cursor = db.execute(sql, (credit_id,))
-        row = cursor.fetchone()
-
-        if not row:
-            return None
-
-        return CreditNote(
-            id=row["id"],
-            credit_note_number=row["credit_note_number"],
-            invoice_id=row["invoice_id"],
-            reason=row["reason"],
-            amount_ex_vat=row["amount_ex_vat"],
-            vat_amount=row["vat_amount"],
-            amount_inc_vat=row["amount_inc_vat"],
-            credit_date=datetime.fromisoformat(row["credit_date"]).date(),
-            voucher_id=row["voucher_id"],
-            created_by=row["created_by"],
-            created_at=datetime.fromisoformat(row["created_at"]),
-        )
-
-    @staticmethod
-    def link_voucher(credit_id: str, voucher_id: str) -> bool:
-        """Link credit note to accounting voucher."""
-        sql = "UPDATE credit_notes SET voucher_id = ? WHERE id = ?"
-        db.execute(sql, (voucher_id, credit_id))
         return True
