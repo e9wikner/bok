@@ -319,6 +319,47 @@ class AgentRunRepository:
         return [dict(row) for row in rows]
 
     @staticmethod
+    def pass_sessions() -> List[dict]:
+        """Every pass run that cost anything, with how its sessions split.
+
+        One row per run: its month and `cost_ore`, how many sessions ended
+        on an underlag (`source_sessions`) and how many without one -- a
+        statement transaction (`other_sessions`), and the cost the outcome
+        rows themselves carry for each kind (`source_cost_ore`,
+        `other_cost_ore`). `untagged_sessions` counts outcome rows written
+        before they carried a cost.
+
+        A session's outcome row is `posted`/`abstained`, or an `error`
+        without a tool `name` (a failed tool call is an `error` row too).
+        """
+        rows = db.execute("""
+            SELECT substr(r.started_at, 1, 7) AS month,
+                   r.id AS run_id,
+                   r.cost_ore,
+                   COALESCE(SUM(s.has_source), 0) AS source_sessions,
+                   COALESCE(SUM(1 - s.has_source), 0) AS other_sessions,
+                   COALESCE(SUM(CASE WHEN s.has_source THEN s.cost END), 0)
+                       AS source_cost_ore,
+                   COALESCE(SUM(CASE WHEN NOT s.has_source THEN s.cost END), 0)
+                       AS other_cost_ore,
+                   COALESCE(SUM(s.cost IS NULL), 0) AS untagged_sessions
+            FROM agent_runs r
+            LEFT JOIN (
+                SELECT e.run_id,
+                       e.source_id IS NOT NULL AS has_source,
+                       json_extract(e.payload_json, '$.cost_ore') AS cost
+                FROM agent_run_events e
+                WHERE e.kind IN ('posted', 'abstained')
+                   OR (e.kind = 'error'
+                       AND json_extract(e.payload_json, '$.name') IS NULL)
+            ) s ON s.run_id = r.id
+            WHERE r.trigger != 'thread' AND r.cost_ore > 0
+            GROUP BY r.id
+            ORDER BY month
+            """).fetchall()
+        return [dict(row) for row in rows]
+
+    @staticmethod
     def monthly_agent_vouchers() -> List[dict]:
         """Per month the agent posted them (pass or thread), the vouchers it
         posted and how many of them a posted voucher has since corrected

@@ -186,3 +186,69 @@ def test_a_voucher_counts_in_the_month_it_was_posted(
     by_month = {m["month"]: m for m in monthly_stats()}
     assert by_month["2026-03"]["agent_vouchers"] == 1
     assert "2026-04" not in by_month
+
+
+def _session(run_id, month, kind, *, source_id=None, cost_ore=None):
+    payload = "{}" if cost_ore is None else f'{{"cost_ore": {cost_ore}}}'
+    event = AgentRunRepository.add_event(run_id, kind, payload, source_id=source_id)
+    db.execute(
+        "UPDATE agent_run_events SET created_at = ? WHERE id = ?",
+        (f"{month}-10 12:00:00", event.id),
+    )
+    db.commit()
+
+
+def test_statement_transactions_stay_out_of_the_cost_per_underlag(test_db):
+    # Each session carries its cost: the split is exact.
+    run = _run("2026-03", cost_ore=1000)
+    _session(run, "2026-03", "posted", source_id="s1", cost_ore=300)
+    _session(run, "2026-03", "abstained", source_id="s2", cost_ore=100)
+    _session(run, "2026-03", "posted", cost_ore=500)
+    _session(run, "2026-03", "abstained", cost_ore=100)
+    # A failed tool call is not a session.
+    AgentRunRepository.add_event(run, "error", '{"name": "las_kontoplan"}')
+
+    m = monthly_stats()[0]
+    assert (m["source_cost_ore"], m["statement_cost_ore"]) == (400, 600)
+    assert m["statement_sessions"] == 2
+    assert m["sources"] == 2
+    assert m["cost_per_source_ore"] == 200
+    assert m["cost_per_source_estimated"] is False
+
+
+def test_an_older_mixed_run_is_split_by_sessions_and_marked(test_db):
+    # Outcome rows without a cost: three underlag and one statement
+    # transaction share the run's 1000 öre by count.
+    run = _run("2026-03", cost_ore=1000)
+    for s in ("s1", "s2", "s3"):
+        _session(run, "2026-03", "posted", source_id=s)
+    _session(run, "2026-03", "posted")
+    # A run with only underlag needs no estimate.
+    only = _run("2026-03", cost_ore=90)
+    _session(only, "2026-03", "posted", source_id="s4")
+
+    m = monthly_stats()[0]
+    assert (m["source_cost_ore"], m["statement_cost_ore"]) == (750 + 90, 250)
+    assert m["cost_per_source_ore"] == 210  # 840 / 4
+    assert m["cost_per_source_estimated"] is True
+
+
+def test_a_session_outcome_row_carries_its_own_cost(test_db):
+    import json
+
+    from services.agent_runtime import AgentWorker, compute_cost_ore
+    from services.agent_session import SessionOutcome
+    from services.llm import Usage
+
+    model = "opencode/claude-opus-5"
+    usage = Usage(input_tokens=200_000, output_tokens=10_000, cache_read_input_tokens=0)
+    run = AgentRunRepository.create(trigger="manual", model=model, protocol="messages")
+
+    AgentWorker()._record_outcome(
+        run.id, model, None, SessionOutcome(kind="posted", usage=usage)
+    )
+
+    (event,) = AgentRunRepository.list_events(run.id)
+    cost = json.loads(event.payload_json)["cost_ore"]
+    assert cost == compute_cost_ore(model, usage) > 0
+    assert AgentRunRepository.get(run.id).cost_ore == cost

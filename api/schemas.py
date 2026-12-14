@@ -588,8 +588,12 @@ class AgentStatsMonthResponse(BaseModel):
     thread_cost_ore: int
     passes: int
     thread_turns: int
+    source_cost_ore: int
+    statement_cost_ore: int
+    statement_sessions: int
     sources: int
     cost_per_source_ore: Optional[int] = None
+    cost_per_source_estimated: bool
     posted_without_human: int
     abstained: int
     card: int
