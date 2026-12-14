@@ -97,9 +97,10 @@ class Settings(BaseSettings):
     llm_go_base_url: str = os.getenv("LLM_GO_BASE_URL", "https://opencode.ai/zen/go/v1")
     # Same rule as `llm_api_key`: never log, print, or surface it.
     llm_go_api_key: str = os.getenv("LLM_GO_API_KEY", "")
-    llm_default_model: str = os.getenv(
-        "LLM_DEFAULT_MODEL", "opencode-go/deepseek-v4.1-flash"
-    )
+    # Only the fallback until a human has chosen a model in the frontend
+    # (`services/llm_selection.py`, migration 061). Not read from the
+    # environment: the choice is made in the UI, not in `bok.env`.
+    llm_default_model: str = "opencode-go/deepseek-v4.1-flash"
 
     # The caps. Checked between source documents and between
     # tool turns, never inside a `with db.transaction():`.

@@ -493,3 +493,8 @@ def get_model_info(model: str) -> ModelInfo:
         provider=provider,
         api_model=api_model_id(model),
     )
+
+
+def list_models() -> list[ModelInfo]:
+    """Every registered model, in table order -- what a human may choose from."""
+    return [get_model_info(model) for model in _MODELS]

@@ -389,7 +389,9 @@ class AgentWorker:
         except Exception:
             logger.exception("Agent pass: could not send decision reminders")
 
-        resolved_model = model or settings.llm_default_model
+        from services.llm_selection import current_model
+
+        resolved_model = model or current_model()
         model_info = get_model_info(resolved_model)
 
         ensure_daily_budget_available()

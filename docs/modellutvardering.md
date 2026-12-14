@@ -92,8 +92,8 @@ Konto 7210 skapades för D5.
 
 Ögonblicksbilden `2026-10-06` (instruktioner v5, 26 fall, 20 med verifierat
 facit) gav deepseek-v4.1-flash och qwen3.8-flash 24 rätt var. Under v4 fick
-bästa modellen 14 rätt. deepseek-v4.1-flash är standardmodell i drift
-(`LLM_DEFAULT_MODEL` i `bok.env`) och i `config.py`.
+bästa modellen 14 rätt. deepseek-v4.1-flash är reservmodellen i `config.py`;
+vilken modell som körs väljs i Inställningar → Modell.
 
 Nästa steg, när arbetet tas upp igen:
 

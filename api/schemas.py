@@ -680,6 +680,12 @@ class ThreadResetResponse(BaseModel):
     context_reset_at: DateTimeType
 
 
+class LlmModelRequest(BaseModel):
+    """`PUT /api/v1/agent/model` — the model the agent runs on."""
+
+    model: str = Field(..., min_length=1)
+
+
 class ThreadModelRequest(BaseModel):
     """`PUT /api/v1/threads/{view_key}/model` — the human's model choice.
 

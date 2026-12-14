@@ -36,6 +36,7 @@ from repositories.thread_repo import ThreadRepository
 from services.agent_documents import count_pdf_pages
 from services.intake import IntakeService
 from services.llm import UnknownModelError, get_model_info
+from services.llm_selection import current_model
 from services.thread_service import ThreadService
 from services.thread_stream import (
     EVENT_MESSAGE_COMPLETED,
@@ -231,7 +232,7 @@ async def post_message(
     thread = ThreadRepository.get_or_create(
         view_key=view_key,
         fiscal_year_id=fiscal_year_id,
-        model=settings.llm_default_model,
+        model=current_model(),
     )
 
     # D8: without text, no `user_text` post -- only

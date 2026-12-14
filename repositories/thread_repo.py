@@ -101,6 +101,15 @@ class ThreadRepository:
         return ThreadRepository.get(thread_id)
 
     @staticmethod
+    def set_model_for_all(model: str, _commit: bool = True) -> None:
+        """Point every thread at `model` -- the human's global choice
+        (`services/llm_selection.py`). Runs keep their own `agent_runs.model`,
+        so earlier turns still say what answered them."""
+        db.execute("UPDATE threads SET model = ?", (model,))
+        if _commit:
+            db.commit()
+
+    @staticmethod
     def reset_context(
         thread_id: str, from_seq: int, at: datetime, _commit: bool = True
     ) -> Optional[Thread]:

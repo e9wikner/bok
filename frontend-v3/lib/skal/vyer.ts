@@ -59,6 +59,7 @@ export type Dropzonevy = "bocker.dropzone";
  *   faktureringen.
  * - Revisionslogg: behandlingshistoriken.
  * - Agentens kostnad: vad agenten kostar och hur ofta den har rätt, per månad.
+ * - Modell: vilken leverantör och modell agenten kör på.
  * - Inloggning: passkeys (Face ID, Touch ID) i stället för lösenordet.
  */
 export type Installningsvy =
@@ -70,6 +71,7 @@ export type Installningsvy =
   | "installningar.instruktioner"
   | "installningar.revisionslogg"
   | "installningar.agent"
+  | "installningar.modell"
   | "installningar.inloggning";
 
 /** En vy i navigeringen: en trådvy, en bokslutsdel eller en vy med egen komponent. */
@@ -147,6 +149,7 @@ export const SIDOR: readonly Sida[] = Object.freeze([
       vy("installningar", "instruktioner", "Instruktioner", "bocker.verifikationer"),
       vy("installningar", "revisionslogg", "Revisionslogg", "bocker.verifikationer"),
       vy("installningar", "agent", "Agentens kostnad", "bocker.verifikationer"),
+      vy("installningar", "modell", "Modell", "bocker.verifikationer"),
       vy("installningar", "inloggning", "Inloggning", "bocker.verifikationer"),
     ]),
   }),
