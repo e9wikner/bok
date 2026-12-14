@@ -216,6 +216,19 @@ class YearArchiveService:
                         line += f" ({by_input[input_id]})"
                 entry.statement.append(line)
 
+            # A statement file linked to the voucher as a whole
+            # (`voucher_bank_inputs`), not through one of its transactions,
+            # is underlag too: the file, without a transaction line.
+            for input_link in BankInputRepository.list_inputs_for_voucher(voucher.id):
+                input_id = input_link.bank_input_id
+                if input_id not in by_input:
+                    by_input[input_id] = self._add_statement(input_id, archive)
+                path = by_input[input_id]
+                if path is None:
+                    entry.lost.append(f"kontoutdrag {input_id}")
+                elif not any(f"({path})" in line for line in entry.statement):
+                    entry.statement.append(path)
+
             if not entry.underlag and not entry.statement and not entry.lost:
                 waiver = UnderlagWaiverRepository.current_for(voucher.id)
                 if waiver is None:
@@ -492,8 +505,9 @@ class YearArchiveService:
             "                           Ett underlag som stöder flera",
             "                           verifikationer finns en gång, under den",
             "                           första; listan nedan visar alla.",
-            "  kontoutdrag/             kontoutdragsfilerna vars transaktioner",
-            "                           är underlag till verifikationer",
+            "  kontoutdrag/             kontoutdragsfilerna som är underlag till",
+            "                           verifikationer, som hel fil eller genom",
+            "                           en transaktion i filen",
             "  fakturor/                utfärdade fakturor, som de skickades",
             "  lonebesked/              lönebesked, som de skrevs ut",
             "  bokslut/                 årsredovisning, fastställelseintyg och",

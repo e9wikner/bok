@@ -294,3 +294,43 @@ def test_lonebeskeden_ligger_som_sina_lagrade_pdf_er(ledger_service):
     assert z.read(f"lonebesked/{filename}") == stored
     readme = z.read("LÄSMIG.txt").decode("utf-8")
     assert f"  lonebesked/{filename}" in readme
+
+
+def test_en_kontoutdragsfil_kopplad_som_hel_fil_ar_med(ar, tmp_path, monkeypatch):
+    """`voucher_bank_inputs`: a statement file linked to the voucher as a
+    whole, without a transaction link, is underlag and goes in the archive."""
+    import uuid
+
+    from repositories.bank_input_repo import BankInputRepository
+    from services.bank_integration import BankIntegrationService
+    from services.year_archive import YearArchiveService
+
+    monkeypatch.setattr(settings, "bank_input_dir", str(tmp_path / "bank"))
+    v = _vouchers(ar)
+    root = Path(settings.bank_input_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    content = b"Datum;Belopp;Text\n2025-03-02;-500,00;Telia\n"
+    input_id = str(uuid.uuid4())
+    path = root / f"{input_id}.csv"
+    path.write_bytes(content)
+    connection = BankIntegrationService().create_connection("manual", "Testbanken")
+    BankInputRepository.create_bank_input(
+        bank_input_id=input_id,
+        bank_connection_id=connection.id,
+        original_filename="mars.csv",
+        mime_type="text/csv",
+        size_bytes=len(content),
+        sha256=hashlib.sha256(content).hexdigest(),
+        stored_path=str(path),
+        uploaded_by="test",
+        status="processed",
+    )
+    BankInputRepository.create_voucher_bank_input_link(v[2].id, input_id, "test")
+    _lock(ar)
+
+    z = _open(YearArchiveService().build(ar)[0])
+    assert z.read("kontoutdrag/mars.csv") == content
+    readme = z.read("LÄSMIG.txt").decode("utf-8")
+    assert (
+        "A-2  2025-03-02  Telia/mars\n    kontoutdrag:  kontoutdrag/mars.csv" in readme
+    )
