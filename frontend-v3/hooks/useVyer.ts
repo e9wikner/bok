@@ -35,6 +35,7 @@ import { instruktionNyckel, instruktionStatus, instruktionerApi } from "@/lib/sk
 import { KONTOPLAN_NYCKEL, kontoplanApi, kontoplanStatus } from "@/lib/skal/kontoplan";
 import { ARTIKLAR_NYCKEL, KUNDER_NYCKEL, kunderApi, kunderStatus } from "@/lib/skal/kunder";
 import { REVISIONSLOGG_NYCKEL, revisionsloggApi, revisionsloggStatus } from "@/lib/skal/revisionslogg";
+import { AGENTKOSTNAD_NYCKEL, agentkostnadApi, agentkostnadStatus } from "@/lib/skal/agentkostnad";
 import { sokVy } from "@/lib/skal/sok";
 import { FEL_VY, INGET_AR_VY, LADDAR_VY, type VyData } from "@/lib/skal/vydata";
 import type { Sidnyckel, Vynyckel } from "@/lib/skal/vyer";
@@ -210,6 +211,13 @@ export function useVyer(
     queryFn: () => revisionsloggApi.sida([], 0, 1),
     enabled: installningar,
     staleTime: 30 * 1000,
+  });
+  // Agentens kostnad per månad: samma fråga som `AgentKostnadVy` ställer.
+  const agentkostnad = useQuery({
+    queryKey: AGENTKOSTNAD_NYCKEL,
+    queryFn: agentkostnadApi.manader,
+    enabled: installningar,
+    staleTime: 60 * 1000,
   });
   const saknar = useQuery({
     queryKey: [...VOUCHERS_NYCKEL, "skal", id, "saknar"],
@@ -425,6 +433,7 @@ export function useVyer(
     // Kontoplanen har sin egen komponent (`KontoplanVy`); här bara statusraden.
     "installningar.kontoplan": statusrad(kontoplanStatus(kontoplan.data, kontoplan.isError)),
     "installningar.revisionslogg": statusrad(revisionsloggStatus(senasteLogg.data, senasteLogg.isError)),
+    "installningar.agent": statusrad(agentkostnadStatus(agentkostnad.data, agentkostnad.isError)),
     "installningar.foretaget": statusrad(foretagetStatus(foretaget.data, foretaget.isError)),
     "installningar.inloggning": statusrad(passkeyStatus(passkeys.data, passkeys.isError)),
     "installningar.kunder": statusrad(kunderStatus(kunder.data, artiklar.data, kunder.isError || artiklar.isError)),

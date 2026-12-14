@@ -13,6 +13,7 @@ from api.deps import get_current_actor, get_idempotency_key
 from api.schemas import (
     AgentCurrentRunResponse,
     AgentLastRunResponse,
+    AgentStatsResponse,
     AgentStatusResponse,
     VoucherRowRequest,
 )
@@ -432,6 +433,18 @@ async def get_agent_status(
         budget_today_ore=settings.agent_daily_budget_ore,
         last_error=runner_status["last_error"],
     )
+
+
+@router.get("/stats", response_model=AgentStatsResponse)
+async def get_agent_stats(
+    actor: str = Depends(get_current_actor),
+):
+    """`GET /api/v1/agent/stats`: cost, outcome per underlag, later
+    corrections and model, per month (#79). Read-only; the figures are
+    counted in `services/agent_stats.py`, not by the client."""
+    from services.agent_stats import monthly_stats
+
+    return AgentStatsResponse(months=monthly_stats())
 
 
 @router.post("/test/ping", response_model=dict)

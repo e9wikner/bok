@@ -258,6 +258,90 @@ class AgentRunRepository:
         rows = db.execute(sql, params).fetchall()
         return [AgentRunRepository._row_to_event(row) for row in rows]
 
+    # -- Månadsstatistik (#79) ------------------------------------------------
+    #
+    # A month is the first seven characters of the stored local timestamp
+    # (`datetime.now()`, written as `YYYY-MM-DD HH:MM:SS...`). A pass is any
+    # run whose trigger is not `'thread'`: the intake pass, with no human
+    # in the loop. Read-only; `services/agent_stats.py` puts the rows together.
+
+    @staticmethod
+    def monthly_cost_by_model() -> List[dict]:
+        """Per month, kind of run (`pass`/`thread`) and model: the number of
+        runs, their cost and tokens."""
+        rows = db.execute("""
+            SELECT substr(started_at, 1, 7) AS month,
+                   CASE WHEN trigger = 'thread' THEN 'thread' ELSE 'pass' END
+                       AS kind,
+                   model,
+                   COUNT(*) AS runs,
+                   COALESCE(SUM(cost_ore), 0) AS cost_ore,
+                   COALESCE(SUM(input_tokens), 0) AS input_tokens,
+                   COALESCE(SUM(output_tokens), 0) AS output_tokens,
+                   COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens
+            FROM agent_runs
+            GROUP BY month, kind, model
+            ORDER BY month, kind, model
+            """).fetchall()
+        return [dict(row) for row in rows]
+
+    @staticmethod
+    def monthly_pass_sources() -> List[dict]:
+        """Per month, every underlag a pass worked on, with what came of it.
+
+        `posted`/`abstained`: the pass ended a session on it that way that
+        month. `card`: the underlag has a decision card (`decisions` with
+        `source_kind` `intake_source`, or `intake` from a thread proposal)
+        -- an abstention with alternatives, a
+        proposal waiting on a press, a link that needed a human. A card from
+        any time counts: the underlag then did not go through without a
+        human, whichever month the card was laid out in.
+        """
+        rows = db.execute("""
+            SELECT o.month, o.source_id, o.posted, o.abstained,
+                   EXISTS (
+                       SELECT 1 FROM decisions d
+                       WHERE d.source_kind IN ('intake_source', 'intake')
+                         AND d.source_id = o.source_id
+                   ) AS card
+            FROM (
+                SELECT substr(e.created_at, 1, 7) AS month,
+                       e.source_id,
+                       MAX(e.kind = 'posted') AS posted,
+                       MAX(e.kind = 'abstained') AS abstained
+                FROM agent_run_events e
+                JOIN agent_runs r ON r.id = e.run_id
+                WHERE r.trigger != 'thread' AND e.source_id IS NOT NULL
+                GROUP BY month, e.source_id
+            ) o
+            ORDER BY o.month
+            """).fetchall()
+        return [dict(row) for row in rows]
+
+    @staticmethod
+    def monthly_agent_vouchers() -> List[dict]:
+        """Per month the agent posted them (pass or thread), the vouchers it
+        posted and how many of them a posted voucher has since corrected
+        (`vouchers.correction_of`, the B-series reversal)."""
+        rows = db.execute("""
+            SELECT a.month,
+                   COUNT(*) AS vouchers,
+                   SUM(EXISTS (
+                       SELECT 1 FROM vouchers c
+                       WHERE c.correction_of = a.voucher_id
+                         AND c.status = 'posted'
+                   )) AS corrected
+            FROM (
+                SELECT e.voucher_id, MIN(substr(e.created_at, 1, 7)) AS month
+                FROM agent_run_events e
+                WHERE e.kind = 'posted' AND e.voucher_id IS NOT NULL
+                GROUP BY e.voucher_id
+            ) a
+            GROUP BY a.month
+            ORDER BY a.month
+            """).fetchall()
+        return [dict(row) for row in rows]
+
     @staticmethod
     def _row_to_run(row) -> AgentRun:
         return AgentRun(
