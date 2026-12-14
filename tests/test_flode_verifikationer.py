@@ -52,9 +52,7 @@ def _thread(view_key: str = "bocker.verifikationer", year: int = 2026):
     fy = PeriodRepository.create_fiscal_year(
         start_date=date(year, 1, 1), end_date=date(year, 12, 31)
     )
-    return ThreadRepository.get_or_create(
-        view_key=view_key, fiscal_year_id=fy.id, model="opencode/claude-opus-5"
-    )
+    return ThreadRepository.get_or_create(view_key=view_key, fiscal_year_id=fy.id)
 
 
 def _post(thread_id: str, post_type: str = "draft"):
@@ -594,7 +592,6 @@ def _failing_case(name, thread, period):
         other = ThreadRepository.get_or_create(
             view_key="bocker.huvudbok",
             fiscal_year_id=thread.fiscal_year_id,
-            model="opencode/claude-opus-5",
         )
         decision = _answered_decision(other)
         return thread, _args(period, decision_id=decision.id), "decision_not_in_thread"
@@ -659,7 +656,6 @@ def test_case_17_replaces_a_draft_from_another_thread_is_refused():
     other = ThreadRepository.get_or_create(
         view_key="bocker.huvudbok",
         fiscal_year_id=thread.fiscal_year_id,
-        model="opencode/claude-opus-5",
     )
     other_trigger = ThreadRepository.add_post(
         thread_id=other.id, post_type="user_text", actor="api", body={"text": "x"}
@@ -1937,7 +1933,6 @@ def _waiting_books():
     other = ThreadRepository.get_or_create(
         view_key="bocker.balans",
         fiscal_year_id=thread.fiscal_year_id,
-        model="opencode/claude-opus-5",
     )
     _draft(other)
     return thread, 1 + 1 + 1 + 1 + 1 + 1 + 1
@@ -2221,7 +2216,6 @@ def test_case_35_a_second_correction_while_the_first_waits(today):
     other = ThreadRepository.get_or_create(
         view_key="bocker.huvudbok",
         fiscal_year_id=thread.fiscal_year_id,
-        model="opencode/claude-opus-5",
     )
 
     for where in (thread, other):
@@ -3326,7 +3320,6 @@ def test_f16_lock_with_pending_proposals_locks_and_marks_them(
     other = ThreadRepository.get_or_create(
         view_key="bocker.huvudbok",
         fiscal_year_id=thread.fiscal_year_id,
-        model="opencode/claude-opus-5",
     )
     other_trigger = _post(other.id, "user_text")
     first = _proposed(thread, period, trigger)

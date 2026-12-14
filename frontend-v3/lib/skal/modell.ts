@@ -26,7 +26,9 @@ export interface Modellval {
 
 export interface Modellstatus {
   model: string;
-  source: "chosen" | "default";
+  /** `retired`: den sparade modellen finns inte längre i prislistan, så servern kör reservmodellen (`model`). */
+  source: "chosen" | "default" | "retired";
+  retired_model: string | null;
   set_by: string | null;
   set_at: string | null;
   runtime_enabled: boolean;
@@ -85,6 +87,7 @@ export function modellStatus(
 ): { text: string; lage: VyLage } {
   if (isError) return { text: "kunde inte läsas", lage: "fel" };
   if (!s) return { text: "hämtar…", lage: "normal" };
+  if (s.source === "retired") return { text: "välj en ny modell", lage: "fel" };
   const val = s.options.find((o) => o.model === s.model);
   return { text: val ? val.name : s.model, lage: "normal" };
 }

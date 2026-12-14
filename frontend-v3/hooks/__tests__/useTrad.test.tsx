@@ -58,7 +58,6 @@ const trad = (over: Partial<TradSvar> = {}): TradSvar => ({
   view_key: "verifikationer",
   thread_id: "t-1",
   fiscal_year_id: "fy-2026",
-  model: null,
   posts: [],
   cursor: 0,
   archive_fiscal_year_ids: [],

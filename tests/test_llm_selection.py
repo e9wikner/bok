@@ -6,8 +6,9 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from config import settings
+from config import LLM_FALLBACK_MODEL, settings
 from db.database import db
+from repositories.llm_selection_repo import LlmModelSettingsRepository
 from services.auth import AuthService
 from services.llm_selection import current_model
 
@@ -32,7 +33,7 @@ def key_headers():
 def test_without_a_choice_the_fallback_applies(client, key_headers):
     body = client.get("/api/v1/agent/model", headers=key_headers).json()
     assert body["source"] == "default"
-    assert body["model"] == settings.llm_default_model == current_model()
+    assert body["model"] == LLM_FALLBACK_MODEL == current_model()
     row = next(o for o in body["options"] if o["model"] == body["model"])
     assert row["provider"] == "opencode-go"
 
@@ -73,7 +74,7 @@ def test_the_api_key_cannot_choose(client, key_headers):
     )
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "human_only"
-    assert current_model() == settings.llm_default_model
+    assert current_model() == LLM_FALLBACK_MODEL
 
 
 def test_a_model_without_a_price_row_is_refused(client, human_headers):
@@ -84,7 +85,7 @@ def test_a_model_without_a_price_row_is_refused(client, human_headers):
     )
     assert response.status_code == 400
     assert response.json()["detail"]["code"] == "unknown_model"
-    assert current_model() == settings.llm_default_model
+    assert current_model() == LLM_FALLBACK_MODEL
 
 
 def test_the_newest_choice_wins_and_history_stays(client, human_headers):
@@ -128,21 +129,48 @@ def test_the_table_is_append_only(client, human_headers):
         db.execute("DELETE FROM llm_model_settings")
 
 
-def test_a_choice_moves_existing_threads_too(client, human_headers):
-    from datetime import date
+def test_the_environment_does_not_choose_the_model(client, monkeypatch):
+    """`LLM_DEFAULT_MODEL` was removed: pydantic-settings fills any field
+    from the environment, so the fallback is not a `Settings` field."""
+    from config import Settings
 
-    from repositories.thread_repo import ThreadRepository
-    from services.fiscal_years import FiscalYearService
+    monkeypatch.setenv("LLM_DEFAULT_MODEL", "opencode/claude-opus-5")
+    assert "llm_default_model" not in Settings.model_fields
+    assert current_model() == LLM_FALLBACK_MODEL
 
-    fy = FiscalYearService().create(date(2026, 1, 1), date(2026, 12, 31), actor="t")
-    thread = ThreadRepository.get_or_create(
-        view_key="bocker.verifikationer",
-        fiscal_year_id=fy.id,
-        model="opencode/grok-4",
+
+def test_the_newest_row_wins_even_with_an_earlier_timestamp(client):
+    """After the clocks go back a later save carries an earlier time."""
+    from datetime import datetime
+
+    from db.database import db
+
+    LlmModelSettingsRepository.record("opencode/claude-sonnet-5", "t")
+    db.execute(
+        "INSERT INTO llm_model_settings (id, model, set_by, created_at) "
+        "VALUES ('later', 'opencode/grok-4', 't', ?)",
+        (datetime(2000, 1, 1),),
     )
-    client.put(
+    db.commit()
+    assert current_model() == "opencode/grok-4"
+
+
+def test_a_retired_model_falls_back_and_says_so(client, human_headers):
+    """A stored model with no price row any more is not run: the fallback
+    is, and the status names the retired one so a human can choose again."""
+    LlmModelSettingsRepository.record("opencode/pensionerad", "stefan")
+
+    assert current_model() == LLM_FALLBACK_MODEL
+    body = client.get("/api/v1/agent/model", headers=human_headers).json()
+    assert body["model"] == LLM_FALLBACK_MODEL
+    assert body["source"] == "retired"
+    assert body["retired_model"] == "opencode/pensionerad"
+
+    # Choosing the fallback itself is a real choice and is written.
+    body = client.put(
         "/api/v1/agent/model",
-        json={"model": "opencode/claude-sonnet-5"},
+        json={"model": LLM_FALLBACK_MODEL},
         headers=human_headers,
-    )
-    assert ThreadRepository.get(thread.id).model == "opencode/claude-sonnet-5"
+    ).json()
+    assert body["source"] == "chosen"
+    assert body["retired_model"] is None

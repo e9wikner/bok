@@ -23,7 +23,6 @@ export interface TradSvar {
   /** `null` = ingen har sagt något i vyn i år. Då finns ingen ström att öppna (§2 rad 3). */
   thread_id: string | null;
   fiscal_year_id: string | null;
-  model: string | null;
   posts: RaInlagg[];
   /** Högsta `seq`; strömmen öppnas med `since` = den (§6.2 punkt 2). */
   cursor: number;

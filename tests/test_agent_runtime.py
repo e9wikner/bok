@@ -48,7 +48,7 @@ from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from api.main import app
-from config import Settings, settings
+from config import LLM_FALLBACK_MODEL, Settings, settings
 from db.database import db
 from domain.models import IntakeSource
 from domain.types import IntakeStatus
@@ -581,10 +581,10 @@ class TestAgentRuntimeConfig:
     def test_llm_base_url_has_opencode_zen_default(self):
         assert Settings().llm_base_url == "https://opencode.ai/zen/v1"
 
-    def test_llm_default_model_is_a_priced_go_model(self):
+    def test_llm_fallback_model_is_a_priced_go_model(self):
         # The default must itself resolve via get_model_info -- a default
         # that isn't priced would violate the price rule on day one.
-        info = get_model_info(Settings().llm_default_model)
+        info = get_model_info(LLM_FALLBACK_MODEL)
         assert info.model == "opencode-go/deepseek-v4.1-flash"
         assert info.provider == "opencode-go"
         assert info.protocol == "chat"
@@ -2681,7 +2681,6 @@ class TestAgentWorkerModelSelection:
     def test_case_24_model_argument_overrides_the_default(
         self, agent_intake_dir, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr(settings, "llm_default_model", "opencode/claude-opus-5")
         _ensure_agent_tool_accounts()
         period = _agent_tool_period()
         source = _agent_tool_intake_source(tmp_path)

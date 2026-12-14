@@ -41,14 +41,9 @@ class ThreadRepository:
 
     @staticmethod
     def get_or_create(
-        view_key: str, fiscal_year_id: str, model: str, _commit: bool = True
+        view_key: str, fiscal_year_id: str, _commit: bool = True
     ) -> Thread:
-        """The thread for this view and fiscal year, creating it if needed.
-
-        `model` is only used when the row is actually created: an existing
-        thread's model is the human's own choice (§12.4), and a plain lookup
-        must never reset it. Changing it is `set_model`, explicitly.
-        """
+        """The thread for this view and fiscal year, creating it if needed."""
         existing = ThreadRepository.find(view_key, fiscal_year_id)
         if existing is not None:
             return existing
@@ -57,10 +52,10 @@ class ThreadRepository:
         now = datetime.now()
         db.execute(
             """
-            INSERT INTO threads (id, view_key, fiscal_year_id, model, created_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO threads (id, view_key, fiscal_year_id, created_at)
+            VALUES (?, ?, ?, ?)
             """,
-            (thread_id, view_key, fiscal_year_id, model, now),
+            (thread_id, view_key, fiscal_year_id, now),
         )
         if _commit:
             db.commit()
@@ -68,7 +63,6 @@ class ThreadRepository:
             id=thread_id,
             view_key=view_key,
             fiscal_year_id=fiscal_year_id,
-            model=model,
             created_at=now,
         )
 
@@ -86,28 +80,6 @@ class ThreadRepository:
             "SELECT * FROM threads WHERE id = ? LIMIT 1", (thread_id,)
         ).fetchone()
         return ThreadRepository._row_to_thread(row) if row else None
-
-    @staticmethod
-    def set_model(thread_id: str, model: str, _commit: bool = True) -> Optional[Thread]:
-        """Change which model this thread talks to (§12.4).
-
-        The switch itself is not history: `agent_runs.model`/`.protocol` per
-        run is what makes a change mid-thread visible afterwards, which is
-        why this needs no second table and no audit row of its own.
-        """
-        db.execute("UPDATE threads SET model = ? WHERE id = ?", (model, thread_id))
-        if _commit:
-            db.commit()
-        return ThreadRepository.get(thread_id)
-
-    @staticmethod
-    def set_model_for_all(model: str, _commit: bool = True) -> None:
-        """Point every thread at `model` -- the human's global choice
-        (`services/llm_selection.py`). Runs keep their own `agent_runs.model`,
-        so earlier turns still say what answered them."""
-        db.execute("UPDATE threads SET model = ?", (model,))
-        if _commit:
-            db.commit()
 
     @staticmethod
     def reset_context(
@@ -288,7 +260,6 @@ class ThreadRepository:
             id=row["id"],
             view_key=row["view_key"],
             fiscal_year_id=row["fiscal_year_id"],
-            model=row["model"],
             created_at=datetime.fromisoformat(row["created_at"]),
             context_from_seq=row["context_from_seq"] or 0,
             context_reset_at=(

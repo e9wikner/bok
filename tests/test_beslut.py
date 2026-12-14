@@ -68,7 +68,6 @@ def _thread_and_post(view_key: str = "bocker.verifikationer"):
     thread = ThreadRepository.get_or_create(
         view_key=view_key,
         fiscal_year_id=fy.id,
-        model="opencode/claude-opus-5",
     )
     post = ThreadRepository.add_post(
         thread_id=thread.id,
@@ -288,7 +287,6 @@ def _new_thread_and_post(view_key: str = "bocker.verifikationer"):
     thread = ThreadRepository.get_or_create(
         view_key=view_key,
         fiscal_year_id=fy.id,
-        model="opencode/claude-opus-5",
     )
     post = ThreadRepository.add_post(
         thread_id=thread.id,
@@ -811,7 +809,6 @@ def _new_thread(view_key: str = "bocker.verifikationer"):
     return ThreadRepository.get_or_create(
         view_key=view_key,
         fiscal_year_id=fy.id,
-        model="opencode/claude-opus-5",
     )
 
 
@@ -3613,7 +3610,6 @@ def _answerable_decision_in_a_postable_thread(tmp_path):
     thread = ThreadRepository.get_or_create(
         view_key="bocker.verifikationer",
         fiscal_year_id=fy.id,
-        model="opencode/claude-opus-5",
     )
     decision = DecisionService().create(
         thread,

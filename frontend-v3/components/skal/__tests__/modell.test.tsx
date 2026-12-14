@@ -50,6 +50,7 @@ const sonnet = val({
 const status = (over: Partial<Modellstatus> = {}): Modellstatus => ({
   model: "opencode-go/glm-5.3",
   source: "chosen",
+  retired_model: null,
   set_by: "stefan",
   set_at: "2026-12-14T10:00:00",
   runtime_enabled: true,
@@ -93,6 +94,11 @@ describe("hjälparna", () => {
   it("statusraden säger vilken modell som är vald", () => {
     expect(modellStatus(status(), false).text).toBe("glm-5.3");
     expect(modellStatus(undefined, true).lage).toBe("fel");
+  });
+
+  it("statusraden ber om ett nytt val när den sparade modellen är pensionerad", () => {
+    const s = status({ source: "retired", retired_model: "opencode/borta" });
+    expect(modellStatus(s, false)).toEqual({ text: "välj en ny modell", lage: "fel" });
   });
 });
 
@@ -149,5 +155,12 @@ describe("vyn", () => {
     expect(await screen.findByText(/nyckel är inte satt/)).toBeInTheDocument();
     expect(screen.getByText(/avstängd i servern/)).toBeInTheDocument();
     expect(screen.getByText(/Ingen modell är vald än/)).toBeInTheDocument();
+  });
+
+  it("säger att den sparade modellen är borta och låter spara reservmodellen", async () => {
+    get.mockResolvedValue({ data: status({ source: "retired", retired_model: "opencode/borta" }) });
+    visa();
+    expect(await screen.findByText(/opencode\/borta finns inte längre/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Spara" })).toBeEnabled();
   });
 });

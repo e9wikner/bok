@@ -91,7 +91,8 @@ function Val({
   const lista = leverantorer(status.options);
   const modeller = modellerFor(status.options, leverantor);
   const valt = status.options.find((o) => o.model === modell);
-  const andrat = modell !== status.model;
+  // En pensionerad modell ska ersättas: att spara reservmodellen är också ett val.
+  const andrat = modell !== status.model || status.source === "retired";
   const varning = valVarning(valt);
 
   useEffect(() => {
@@ -121,6 +122,14 @@ function Val({
           <VyBanner
             ton="varning"
             text="Agenten är avstängd i servern (AGENT_RUNTIME_ENABLED), så valet träder inte i kraft förrän den slås på."
+          />
+        </div>
+      )}
+      {status.source === "retired" && (
+        <div className="mt-[14px]">
+          <VyBanner
+            ton="fel"
+            text={`Den sparade modellen ${status.retired_model} finns inte längre i prislistan. Agenten kör på serverns reservmodell tills du sparar ett nytt val.`}
           />
         </div>
       )}
@@ -175,7 +184,7 @@ function Val({
       )}
       <div className="flex items-center gap-3 pt-4">
         <Knapp disabled={!andrat || spara.isPending}>{spara.isPending ? "Sparar…" : "Spara"}</Knapp>
-        {andrat && (
+        {modell !== status.model && (
           <Knapp
             type="button"
             sekundar

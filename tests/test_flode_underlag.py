@@ -244,7 +244,7 @@ def make_thread(period_id: str, view_key: str = VIEW_KEY):
     period = PeriodRepository.get_period(period_id)
     assert period is not None
     return ThreadRepository.get_or_create(
-        view_key=view_key, fiscal_year_id=period.fiscal_year_id, model=MODEL
+        view_key=view_key, fiscal_year_id=period.fiscal_year_id
     )
 
 

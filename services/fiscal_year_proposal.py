@@ -46,7 +46,6 @@ from repositories.fiscal_year_proposal_repo import FiscalYearProposalRepository
 from repositories.intake_repo import IntakeRepository
 from repositories.thread_repo import ThreadRepository
 from services.fiscal_years import FiscalYearService, add_months
-from services.llm_selection import current_model
 from services.thread_stream import publish_posts
 
 logger = logging.getLogger(__name__)
@@ -383,7 +382,6 @@ class FiscalYearProposalService:
         return ThreadRepository.get_or_create(
             view_key=VOUCHERS_VIEW,
             fiscal_year_id=current.id,
-            model=current_model(),
         )
 
     @staticmethod

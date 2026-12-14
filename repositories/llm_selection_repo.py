@@ -1,5 +1,9 @@
 """`llm_model_settings`: append-only (migration 061). The current choice is
-the newest row; no row means the fallback in `config.py`."""
+the newest row; no row means the fallback in `config.py`.
+
+"Newest" is insert order (`rowid`), not `created_at`: that is local time
+without a zone, and a save after the clocks go back (or the server clock is
+set back) would carry an earlier timestamp than the choice it replaces."""
 
 import uuid
 from datetime import datetime
@@ -13,7 +17,7 @@ class LlmModelSettingsRepository:
     def current() -> Optional[Dict[str, Any]]:
         row = db.execute(
             "SELECT id, model, set_by, created_at FROM llm_model_settings "
-            "ORDER BY created_at DESC, rowid DESC LIMIT 1"
+            "ORDER BY rowid DESC LIMIT 1"
         ).fetchone()
         if not row:
             return None

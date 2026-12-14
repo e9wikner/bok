@@ -21,11 +21,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.routes.threads import stream_thread
-from config import settings
+from config import LLM_FALLBACK_MODEL, settings
 from db.database import db
 from domain.types import ThreadViewKey
 from repositories.account_repo import AccountRepository
 from repositories.agent_run_repo import AgentRunRepository
+from repositories.llm_selection_repo import LlmModelSettingsRepository
 from repositories.period_repo import PeriodRepository
 from repositories.thread_repo import ThreadRepository
 from services.agent_runtime import (
@@ -187,16 +188,16 @@ class TestMigration025:
         service layer."""
         fy = _fiscal_year()
         db.execute(
-            "INSERT INTO threads (id, view_key, fiscal_year_id, model, created_at) "
-            "VALUES (?, 'bocker.verifikationer', ?, 'opencode/claude-opus-5', ?)",
+            "INSERT INTO threads (id, view_key, fiscal_year_id, created_at) "
+            "VALUES (?, 'bocker.verifikationer', ?, ?)",
             (str(uuid.uuid4()), fy.id, datetime.now()),
         )
         db.commit()
 
         with pytest.raises(sqlite3.IntegrityError):
             db.execute(
-                "INSERT INTO threads (id, view_key, fiscal_year_id, model, created_at) "
-                "VALUES (?, 'bocker.verifikationer', ?, 'opencode/claude-opus-5', ?)",
+                "INSERT INTO threads (id, view_key, fiscal_year_id, created_at) "
+                "VALUES (?, 'bocker.verifikationer', ?, ?)",
                 (str(uuid.uuid4()), fy.id, datetime.now()),
             )
             db.commit()
@@ -208,8 +209,8 @@ class TestMigration025:
 
         for fiscal_year in (first, second):
             db.execute(
-                "INSERT INTO threads (id, view_key, fiscal_year_id, model, created_at) "
-                "VALUES (?, 'bocker.balans', ?, 'opencode/claude-opus-5', ?)",
+                "INSERT INTO threads (id, view_key, fiscal_year_id, created_at) "
+                "VALUES (?, 'bocker.balans', ?, ?)",
                 (str(uuid.uuid4()), fiscal_year.id, datetime.now()),
             )
         db.commit()
@@ -226,7 +227,6 @@ class TestMigration025:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         with pytest.raises(sqlite3.IntegrityError):
@@ -238,7 +238,6 @@ class TestMigration025:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         for index, post_type in enumerate(
@@ -267,7 +266,6 @@ class TestMigration025:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         _raw_insert_post(thread.id, 1, "agent_text")
 
@@ -286,12 +284,10 @@ class TestThreadRepositoryGetOrCreate:
         first = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         second = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         assert first.id == second.id
@@ -303,33 +299,13 @@ class TestThreadRepositoryGetOrCreate:
         balans = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         resultat = ThreadRepository.get_or_create(
             view_key="bocker.resultat",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         assert balans.id != resultat.id
-
-    def test_an_existing_threads_model_is_not_overwritten_by_a_later_lookup(self):
-        """`model` belongs to the thread (§12.4). A plain read must never
-        silently reset a choice the human made."""
-        fy = _fiscal_year()
-        ThreadRepository.get_or_create(
-            view_key="bocker.balans",
-            fiscal_year_id=fy.id,
-            model="opencode/claude-sonnet-5",
-        )
-
-        again = ThreadRepository.get_or_create(
-            view_key="bocker.balans",
-            fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
-        )
-
-        assert again.model == "opencode/claude-sonnet-5"
 
 
 class TestThreadRepositoryAddPost:
@@ -338,7 +314,6 @@ class TestThreadRepositoryAddPost:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         posts = [
@@ -358,12 +333,10 @@ class TestThreadRepositoryAddPost:
         first = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         second = ThreadRepository.get_or_create(
             view_key="bocker.resultat",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         ThreadRepository.add_post(
@@ -386,7 +359,6 @@ class TestThreadRepositoryAddPost:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         ThreadRepository.add_post(
@@ -409,7 +381,6 @@ class TestThreadRepositoryAddPost:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         ThreadRepository.add_post(
@@ -428,7 +399,6 @@ class TestThreadRepositoryListPosts:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         for index in range(4):
             ThreadRepository.add_post(
@@ -447,7 +417,6 @@ class TestThreadRepositoryListPosts:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         for index in range(5):
             ThreadRepository.add_post(
@@ -466,7 +435,6 @@ class TestThreadRepositoryListPosts:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         last = ThreadRepository.add_post(
             thread_id=thread.id,
@@ -482,7 +450,6 @@ class TestThreadRepositoryListPosts:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         for index in range(5):
             ThreadRepository.add_post(
@@ -505,12 +472,10 @@ class TestThreadRepositoryArchive:
             ThreadRepository.get_or_create(
                 view_key="bocker.verifikationer",
                 fiscal_year_id=fiscal_year.id,
-                model="opencode/claude-opus-5",
             )
         ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=first.id,
-            model="opencode/claude-opus-5",
         )
 
         years = ThreadRepository.list_fiscal_years("bocker.verifikationer")
@@ -532,25 +497,12 @@ class TestThreadRepositoryGet:
         created = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         found = ThreadRepository.find("bocker.balans", fy.id)
 
         assert found is not None
         assert found.id == created.id
-
-    def test_set_model_changes_the_threads_model(self):
-        fy = _fiscal_year()
-        thread = ThreadRepository.get_or_create(
-            view_key="bocker.balans",
-            fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
-        )
-
-        ThreadRepository.set_model(thread.id, "opencode/gpt-5.5")
-
-        assert ThreadRepository.get(thread.id).model == "opencode/gpt-5.5"
 
 
 # --- T3: since_seq on list_events --------------------
@@ -957,10 +909,12 @@ class TestCurrentActivityCarriesTheToolName:
 
 def _thread_with_posts(*texts: str, model: str = "opencode/claude-opus-5"):
     """A thread plus one `user_text` post per text, and the fiscal year they
-    hang off."""
+    hang off. `model` is recorded as the global choice, which is what a turn
+    runs on."""
+    LlmModelSettingsRepository.record(model, "test")
     fy = _fiscal_year()
     thread = ThreadRepository.get_or_create(
-        view_key="bocker.verifikationer", fiscal_year_id=fy.id, model=model
+        view_key="bocker.verifikationer", fiscal_year_id=fy.id
     )
     posts = [
         ThreadRepository.add_post(
@@ -1057,7 +1011,6 @@ class TestThreadWindow:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         return [
             ThreadRepository.add_post(
@@ -1237,7 +1190,6 @@ class TestThreadIdempotencyKey:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=period.fiscal_year_id,
-            model="opencode/claude-opus-5",
         )
         trigger = ThreadRepository.add_post(
             thread_id=thread.id,
@@ -1304,7 +1256,6 @@ class TestThreadKeyDoesNotDefeatTheIntakeGuard:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=period.fiscal_year_id,
-            model="opencode/claude-opus-5",
         )
         trigger = ThreadRepository.add_post(
             thread_id=thread.id,
@@ -1484,7 +1435,6 @@ class TestThreadCapsBetweenTurns:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.verifikationer",
             fiscal_year_id=period.fiscal_year_id,
-            model="opencode/claude-opus-5",
         )
         trigger = ThreadRepository.add_post(
             thread_id=thread.id,
@@ -2214,7 +2164,6 @@ class TestGetThread:
         old_thread = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=old_year.id,
-            model="opencode/claude-opus-5",
         )
         ThreadRepository.add_post(
             thread_id=old_thread.id,
@@ -2422,7 +2371,7 @@ class TestEveryFiscalYearsThreadIsWritable:
         assert read.status_code == 404
         assert db.execute("SELECT COUNT(*) AS n FROM threads").fetchone()["n"] == 0
 
-    def test_reset_and_model_act_on_the_named_years_thread(
+    def test_reset_acts_on_the_named_years_thread(
         self, client, auth_headers, current_fiscal_year, old_year
     ):
         client.post(
@@ -2440,17 +2389,11 @@ class TestEveryFiscalYearsThreadIsWritable:
             f"{THREADS_URL}/bocker.balans/reset?fiscal_year_id={old_year.id}",
             headers=auth_headers,
         )
-        model = client.get(
-            f"{THREADS_URL}/bocker.balans/model?fiscal_year_id={old_year.id}",
-            headers=auth_headers,
-        )
 
         old_thread = ThreadRepository.find("bocker.balans", old_year.id)
         assert without_year.status_code == 404
         assert reset.status_code == 200
         assert reset.json()["thread_id"] == old_thread.id
-        assert model.status_code == 200
-        assert model.json()["thread_id"] == old_thread.id
 
     def test_the_stream_looks_up_the_named_years_thread(
         self, client, auth_headers, current_fiscal_year, old_year
@@ -2462,7 +2405,6 @@ class TestEveryFiscalYearsThreadIsWritable:
         ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=old_year.id,
-            model="opencode/claude-opus-5",
         )
 
         without_year = client.get(
@@ -2483,7 +2425,6 @@ class TestTheAgentIsToldWhichYear:
         thread = ThreadRepository.get_or_create(
             view_key="bokslut.atgarder",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         turn = build_thread_user_turn(
@@ -2499,7 +2440,6 @@ class TestTheAgentIsToldWhichYear:
         thread = ThreadRepository.get_or_create(
             view_key="bokslut.atgarder",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
 
         turn = build_thread_user_turn(
@@ -2774,7 +2714,6 @@ class TestStreamReconnect:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=current_fiscal_year.id,
-            model="opencode/claude-opus-5",
         )
         for text in ("första", "andra", "tredje"):
             ThreadRepository.add_post(
@@ -2813,7 +2752,6 @@ class TestStreamReconnect:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=current_fiscal_year.id,
-            model="opencode/claude-opus-5",
         )
         ThreadRepository.add_post(
             thread_id=thread.id,
@@ -2863,7 +2801,6 @@ class TestStreamReconnect:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=current_fiscal_year.id,
-            model="opencode/claude-opus-5",
         )
         ThreadRepository.add_post(
             thread_id=thread.id,
@@ -2906,7 +2843,6 @@ class TestStreamReconnect:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=current_fiscal_year.id,
-            model="opencode/claude-opus-5",
         )
 
         response = await stream_thread(
@@ -2944,7 +2880,6 @@ class TestStreamReconnect:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=current_fiscal_year.id,
-            model="opencode/claude-opus-5",
         )
         missed = ThreadRepository.add_post(
             thread_id=thread.id,
@@ -2987,7 +2922,6 @@ class TestStreamReconnect:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=current_fiscal_year.id,
-            model="opencode/claude-opus-5",
         )
         ThreadRepository.add_post(
             thread_id=thread.id,
@@ -3018,7 +2952,6 @@ class TestStreamReconnect:
         thread = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=current_fiscal_year.id,
-            model="opencode/claude-opus-5",
         )
         ThreadRepository.add_post(
             thread_id=thread.id,
@@ -3072,12 +3005,10 @@ class TestOneWriterPerRun:
         first = ThreadRepository.get_or_create(
             view_key="bocker.balans",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         second = ThreadRepository.get_or_create(
             view_key="bocker.resultat",
             fiscal_year_id=fy.id,
-            model="opencode/claude-opus-5",
         )
         trigger_one = ThreadRepository.add_post(
             thread_id=first.id, post_type="user_text", actor="a", body={"text": "1"}
@@ -3475,7 +3406,6 @@ def _posting_thread(tmp_path):
     thread = ThreadRepository.get_or_create(
         view_key="bocker.verifikationer",
         fiscal_year_id=period.fiscal_year_id,
-        model="opencode/claude-opus-5",
     )
     trigger = ThreadRepository.add_post(
         thread_id=thread.id,
@@ -3622,15 +3552,14 @@ class TestModelPerThread:
         thread, posts = _thread_with_posts("Hej", model="opencode/claude-opus-5")
 
         _run_turn_synchronously(thread, posts[0], FakeLLMClient([_turn(text="A")]))
-        ThreadRepository.set_model(thread.id, "opencode/gpt-5.5")
-        switched = ThreadRepository.get(thread.id)
+        LlmModelSettingsRepository.record("opencode/gpt-5.5", "stefan")
         trigger = ThreadRepository.add_post(
             thread_id=thread.id,
             post_type="user_text",
             actor="stefan",
             body={"text": "Och nu?"},
         )
-        _run_turn_synchronously(switched, trigger, FakeLLMClient([_turn(text="B")]))
+        _run_turn_synchronously(thread, trigger, FakeLLMClient([_turn(text="B")]))
 
         runs = db.execute(
             "SELECT model, protocol FROM agent_runs ORDER BY started_at ASC"
@@ -3657,10 +3586,7 @@ class TestModelPerThread:
         ).fetchone()
         assert run["model"] == "opencode/claude-opus-5"
 
-    def test_the_run_uses_the_threads_model_not_the_global_default(
-        self, agent_enabled, monkeypatch
-    ):
-        monkeypatch.setattr(settings, "llm_default_model", "opencode/claude-opus-5")
+    def test_the_run_uses_the_global_choice(self, agent_enabled):
         _ensure_accounts()
         thread, posts = _thread_with_posts("Hej", model="opencode/grok-4")
 
@@ -3671,129 +3597,18 @@ class TestModelPerThread:
             == "opencode/grok-4"
         )
 
-    def test_a_model_without_a_price_row_never_starts_a_run(self, agent_enabled):
-        """An unpriced model is an error, not a
-        default — and a cap that cannot compute a cost must not spend."""
+    def test_a_model_without_a_price_row_is_never_run(self, agent_enabled):
+        """An unpriced model cannot be budgeted, so it never runs: a stored
+        choice that has left the price table falls back to the fallback
+        model (`services/llm_selection.py`)."""
         _ensure_accounts()
         thread, posts = _thread_with_posts("Hej", model="opencode/ingen-prisrad")
 
-        broker, outcome = _run_turn_synchronously(
-            thread, posts[0], FakeLLMClient([_turn(text="A")])
-        )
+        _run_turn_synchronously(thread, posts[0], FakeLLMClient([_turn(text="A")]))
 
-        assert outcome is None
-        assert db.execute("SELECT COUNT(*) AS n FROM agent_runs").fetchone()["n"] == 0
-        assert ThreadRepository.list_posts(thread.id)[-1].type == "error"
-
-
-class TestModelEndpoint:
-    """Test case 25 — the protocol differences travel up and are shown."""
-
-    def _thread(self, client, auth_headers):
-        client.post(
-            f"{THREADS_URL}/bocker.balans/messages",
-            json={"text": "hej"},
-            headers=auth_headers,
-        )
-
-    def test_case_25_a_chat_protocol_thread_says_it_cannot_read_pdfs(
-        self, client, auth_headers, current_fiscal_year
-    ):
-        self._thread(client, auth_headers)
-
-        body = client.put(
-            f"{THREADS_URL}/bocker.balans/model",
-            json={"model": "opencode/gpt-5.5"},
-            headers=auth_headers,
-        ).json()
-
-        assert body["protocol"] == "chat"
-        assert body["reads_pdf_documents"] is False
-        assert body["has_cache_economy"] is False
-        assert any("PDF" in line for line in body["limitations"])
-        assert any("cache" in line.lower() for line in body["limitations"])
-
-    def test_case_25_the_limitation_is_that_it_abstains_rather_than_guesses(
-        self, client, auth_headers, current_fiscal_year
-    ):
-        """§12.4: a product truth, not a detail to hide — and the honest
-        wording is what the code actually does (`DocumentUnreadableError`
-        before any call)."""
-        self._thread(client, auth_headers)
-
-        body = client.put(
-            f"{THREADS_URL}/bocker.balans/model",
-            json={"model": "opencode/gpt-5.5"},
-            headers=auth_headers,
-        ).json()
-
-        pdf_line = next(line for line in body["limitations"] if "PDF" in line)
-        assert "avstår" in pdf_line
-
-    def test_a_messages_protocol_thread_has_no_such_limitations(
-        self, client, auth_headers, current_fiscal_year
-    ):
-        self._thread(client, auth_headers)
-
-        body = client.put(
-            f"{THREADS_URL}/bocker.balans/model",
-            json={"model": "opencode/claude-opus-5"},
-            headers=auth_headers,
-        ).json()
-
-        assert body["protocol"] == "messages"
-        assert body["reads_pdf_documents"] is True
-        assert body["has_cache_economy"] is True
-        assert body["limitations"] == []
-
-    def test_the_choice_is_stored_on_the_thread(
-        self, client, auth_headers, current_fiscal_year
-    ):
-        self._thread(client, auth_headers)
-
-        client.put(
-            f"{THREADS_URL}/bocker.balans/model",
-            json={"model": "opencode/grok-4"},
-            headers=auth_headers,
-        )
-
-        assert (
-            client.get(f"{THREADS_URL}/bocker.balans", headers=auth_headers).json()[
-                "model"
-            ]
-            == "opencode/grok-4"
-        )
-
-    def test_an_unpriced_model_is_refused_when_it_is_chosen(
-        self, client, auth_headers, current_fiscal_year
-    ):
-        """The honest moment to say so is at the choice, not at the first
-        turn."""
-        self._thread(client, auth_headers)
-
-        response = client.put(
-            f"{THREADS_URL}/bocker.balans/model",
-            json={"model": "opencode/finns-inte"},
-            headers=auth_headers,
-        )
-
-        assert response.status_code == 400
-        assert response.json()["detail"]["code"] == "unknown_model"
-        assert (
-            client.get(f"{THREADS_URL}/bocker.balans", headers=auth_headers).json()[
-                "model"
-            ]
-            != "opencode/finns-inte"
-        )
-
-    def test_the_model_endpoint_needs_a_thread(
-        self, client, auth_headers, current_fiscal_year
-    ):
-        response = client.get(
-            f"{THREADS_URL}/bokslut.atgarder/model", headers=auth_headers
-        )
-
-        assert response.status_code == 404
+        assert [row["model"] for row in db.execute("SELECT model FROM agent_runs")] == [
+            LLM_FALLBACK_MODEL
+        ]
 
 
 # --- T12: GET /agent/status (27, 28) ---------------

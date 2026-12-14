@@ -98,7 +98,7 @@ def _propose(document_date: date, source_ids=(), thread=None, **extra) -> dict:
 
 def _thread(fiscal_year):
     return ThreadRepository.get_or_create(
-        view_key=VOUCHERS_VIEW, fiscal_year_id=fiscal_year.id, model="test-model"
+        view_key=VOUCHERS_VIEW, fiscal_year_id=fiscal_year.id
     )
 
 

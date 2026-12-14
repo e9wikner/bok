@@ -37,7 +37,6 @@ from domain.models import BokslutEntry, Decision, Thread, Voucher
 from domain.types import ThreadViewKey
 from domain.validation import ValidationError
 from repositories.bokslut_entry_repo import BokslutEntryRepository
-from services.llm_selection import current_model
 
 logger = logging.getLogger(__name__)
 
@@ -569,7 +568,6 @@ class BokslutEntryService:
         return ThreadRepository.get_or_create(
             view_key=ThreadViewKey.BOKSLUT_RAPPORTER.value,
             fiscal_year_id=fy.id,
-            model=current_model(),
         )
 
     @staticmethod

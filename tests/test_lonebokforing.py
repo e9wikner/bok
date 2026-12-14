@@ -45,7 +45,7 @@ def human_headers():
 def thread(test_db):
     year = FiscalYearService().create(date(2026, 1, 1), date(2026, 12, 31), actor="t")
     return ThreadRepository.get_or_create(
-        view_key="betala.loner", fiscal_year_id=year.id, model="test-model"
+        view_key="betala.loner", fiscal_year_id=year.id
     )
 
 

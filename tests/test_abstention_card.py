@@ -220,7 +220,7 @@ def test_without_options_it_is_a_failed_abstention_as_before(books):
 def test_options_are_refused_in_a_thread_turn(books):
     source = _upload()
     thread = ThreadRepository.get_or_create(
-        view_key=VOUCHERS_VIEW, fiscal_year_id=books.id, model="test-model"
+        view_key=VOUCHERS_VIEW, fiscal_year_id=books.id
     )
 
     with pytest.raises(ValidationError) as excinfo:
