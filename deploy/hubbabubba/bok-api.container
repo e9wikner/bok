@@ -8,16 +8,10 @@
 # UserNS=keep-id... - the image runs the API as root inside the container, so
 #                     map container-root to e9wikner's own uid; otherwise the
 #                     SQLite DB under /app/data lands owned by a subuid and is
-#                     invisible without sudo. It is also what makes the dropzone
-#                     work: the share's POSIX ACL grants e9wikner, and this is
-#                     what makes the container that identity.
-# dropzone volume   - /srv/appdata/bok/dropzone is the `Bokforing` SMB share
-#                     (hubbabubba: file_shares, docs/samba.md §3 "Application
-#                     shares"). Files dropped there over SMB are picked up,
-#                     booked, and moved into _Inläst/. Note the missing `:Z`:
-#                     smbd serves this same directory, so relabelling it
-#                     private to this container is the wrong intent even on a
-#                     host where SELinux makes it a no-op. Mounted at
+#                     invisible without sudo. The same goes for the dropzone.
+# dropzone volume   - /srv/appdata/bok/dropzone, created by deploy.sh. Files
+#                     uploaded in the web UI are written there, picked up by
+#                     the scanner, booked, and moved into _Inläst/. Mounted at
 #                     /app/dropzone rather than under /app/data (the config
 #                     default) so it is not a bind mount nested inside another
 #                     one — that works, but it leaves an empty `dropzone/`
@@ -40,10 +34,6 @@ Volume=/srv/appdata/bok/dropzone:/app/dropzone
 Environment=DATABASE_URL=sqlite:////app/data/bokfoering.db
 Environment=DROPZONE_ENABLED=true
 Environment=DROPZONE_DIR=/app/dropzone
-# 10s (the default) is the whole guard against reading a half-copied file, and
-# SMB writes straight to the final name — no .part temp file to ignore. 30s
-# covers a large PDF arriving over WiFi without making the inbox feel slow.
-Environment=DROPZONE_QUIET_SECONDS=30
 Environment=DEBUG=False
 Environment=AUTH_USERNAME=admin
 Environment=CORS_ORIGINS=http://localhost:3000

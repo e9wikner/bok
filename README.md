@@ -65,7 +65,7 @@ sätter bearer-headern utan att nyckeln skrivs ut.
 
 Den skarpa instansen kör som två rootless Podman-quadlets på hemservern
 `hubbabubba`. Se [`deploy/hubbabubba/README.md`](deploy/hubbabubba/README.md)
-för installation, deploy, mappintag över SMB och rollback.
+för installation, deploy, mappintag och rollback.
 
 Docker Compose (`docker-compose.yml`) är den andra vägen, avsedd för lokal drift
 och utveckling. Fjärrdeploy från en arbetsstation stöds inte — skriv ett eget

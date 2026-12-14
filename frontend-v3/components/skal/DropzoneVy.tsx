@@ -36,15 +36,15 @@ import type { Vynyckel } from "@/lib/skal/vyer";
 const DROPZONENS_TRAD = "bocker.verifikationer";
 
 /**
- * Dropzonen (`bocker.dropzone`): SMB-utdelningens mappar i webben.
+ * Dropzonen (`bocker.dropzone`): mappintagets mappar i webben.
  *
- * Mapparna visas som i utdelningen. Filändelsen klassar en fil: en `.csv` är
+ * Filändelsen klassar en fil: en `.csv` är
  * ett kontoutdrag för kontot vars nummer står i filnamnet (`1930 oktober.csv`),
  * en SIE4-fil importeras, resten är underlag. `Utlägg/` är den enda mapp som
  * ger en typ. Släpp en eller flera filer på en mapp, eller tryck på
  * den för filväljaren (flera filer går att välja). Filerna skrivs i mappen på
- * servern i ett anrop och läses in av mappskannern vid nästa varv — samma
- * `_Inläst/` och `_Problem/` som en fil som kopierats dit i Finder. Därför
+ * servern i ett anrop och läses in av mappskannern vid nästa varv, med
+ * `_Inläst/` och `_Problem/`. Därför
  * står det "lagd i", inte "inläst": inläsningen är skannerns.
  */
 
@@ -113,7 +113,7 @@ export function DropzoneVy({ titel, variant }: { titel: string; variant: "deskto
         }
       >
         <div className="bok-mono pt-[14px] text-[12px] text-bok-meta">
-          Samma mappar som den delade mappen (SMB). Mappen avgör vad filen blir.
+          Mappen och filändelsen avgör vad filen blir.
         </div>
 
         {isError ? (
@@ -255,9 +255,8 @@ function Innehall({
       </VySektion>
 
       <div className="pt-5 text-[13px] leading-[1.55] text-bok-text-svag [text-wrap:pretty]">
-        En fil som läggs här hamnar i samma mapp som om den kopierats in via utdelningen. Skannern läser in
-        den när den legat orörd i {data.quiet_seconds} s, flyttar den till _Inläst/ och agenten bokför den i
-        Verifikationer. En fil som inte går att läsa hamnar under Problem med en förklaring. Ett kontoutdrag
+        En fil som läggs här skrivs i mappen på servern. Skannern läser in den när den legat orörd i
+        {data.quiet_seconds} s, flyttar den till _Inläst/ och agenten bokför den i Verifikationer. En fil som inte går att läsa hamnar under Problem med en förklaring. Ett kontoutdrag
         bokförs på kontot filnamnet börjar med, till exempel 1930 oktober.csv.
       </div>
     </>

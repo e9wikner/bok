@@ -25,7 +25,7 @@ one-time setup that does need an admin shell.
 | `/srv/appdata/bok/agent.key` | **Not in git.** Only `BOKFOERING_API_KEY`'s value, on one line, `mode 600`. `scripts/bok-curl` reads it, so an agent needs no read access to `bok.env`. `deploy.sh` writes it from `bok.env` on each run. |
 | `/srv/appdata/bok/review.key` | **Not in git.** Only `BOKFOERING_REVIEW_KEY`'s value, on one line, `mode 600`, for a reviewing agent (see "The review key" below). `deploy.sh` writes it from `bok.env` when the variable is set and removes it when it is not. |
 | `/srv/appdata/bok/backups/` | Database copies `deploy.sh` takes before starting new code. The five newest are kept. |
-| `/srv/appdata/bok/dropzone` | **Not created here.** The `Bokforing` SMB share, owned by the hubbabubba repo — see "Folder intake" below. |
+| `/srv/appdata/bok/dropzone` | The folder intake. `deploy.sh` creates it and its folders — see "Folder intake" below. |
 
 ## One-time setup (admin / `rsw` shell)
 
@@ -37,11 +37,6 @@ sudo mkdir -p /srv/appdata/bok/data
 sudo chown e9wikner:e9wikner /srv/appdata/bok /srv/appdata/bok/data
 sudo -u e9wikner install -m 600 /dev/null /srv/appdata/bok/bok.env
 ```
-
-**Not `chown -R`.** `/srv/appdata/bok/dropzone` is an SMB share owned by the
-file server (`rsw:rsw`, `2770`, plus a POSIX ACL granting `e9wikner`). Taking
-ownership of it would be reverted by hubbabubba's daily permission check the
-next morning, and the churn would show up as drift in the meantime.
 
 Then put the three secrets in `/srv/appdata/bok/bok.env` — **no quotes**, one
 per line:
@@ -254,51 +249,33 @@ name, a real domain later) makes every registered passkey useless, so remove
 them and add new ones. The password keeps working either way. Plain
 `http://hubbabubba:3000` keeps working too, with the password only.
 
-## Folder intake (the `Bokforing` SMB share)
+## Folder intake (the dropzone)
 
-Files dropped into `/srv/appdata/bok/dropzone` are picked up by a scanner
-thread in `bok-api` every 60 seconds, booked, and moved into `_Inläst/`. That
-directory is exported over SMB, so the batch path is: mount the share in
-Finder or Explorer, drag in forty receipts, walk away.
+Files in `/srv/appdata/bok/dropzone` are picked up by a scanner thread in
+`bok-api` every 60 seconds, booked, and moved into `_Inläst/`. They get there
+through the web UI: `/?sida=bocker&vy=dropzone` (Böcker → Dropzone) lists the
+folders, and one or more files dropped on a folder are written into it
+(`POST /api/v1/intake/dropzone/files`, `services/dropzone_upload.py`) under a
+`.part` name and renamed into place, then read in by the scanner like any
+other. The extension (and, for `Utlägg/`, the folder) decides what each file
+becomes, and nothing is ingested by the upload itself. Any top-level folder
+except `_Inläst/`/`_Problem/` can be written. A `.csv` is refused at once if
+its name does not hold exactly one usable account code.
 
+The directory is this repo's: `deploy.sh` creates it, owned by `e9wikner`, and
+refuses to run if it exists but `e9wikner` cannot write it. It lies under
+`/srv/appdata` (NVMe, snapshotted and backed up by hubbabubba), not under
+`/srv/storage`: that pool is three spinning disks that hubbabubba puts into
+standby after 30 minutes, and a 60-second scan there would keep waking them.
+
+It used to be served over SMB as the `Bokforing` share, declared in
+`e9wikner/hubbabubba`. That share is gone. A box set up while it existed has
+the directory owned by `rsw` with a POSIX ACL for `e9wikner`; take it over once:
+
+```bash
+sudo chown -R e9wikner:e9wikner /srv/appdata/bok/dropzone
+sudo setfacl -R -b /srv/appdata/bok/dropzone
 ```
-smb://hubbabubba/Bokforing        (macOS)
-\\hubbabubba\Bokforing            (Windows)
-```
-
-The share is hidden from the server's share list (`browseable: false`), so
-connect to it by exact name.
-
-The same folders are in the web UI: `/?sida=bocker&vy=dropzone` (Böcker →
-Dropzone), listed as on the share. One or more files dropped on a folder are
-written into that folder (`POST /api/v1/intake/dropzone/files`,
-`services/dropzone_upload.py`) and read in by the scanner like any other —
-the extension (and, for `Utlägg/`, the folder) decides what each file
-becomes, and nothing is ingested by the upload itself. Any top-level folder except `_Inläst/`/`_Problem/` can be
-written. A `.csv` is refused at once if its name does not hold exactly one usable
-account code.
-
-### The split with hubbabubba
-
-The share is **not** created by this repo. It is declared in
-`e9wikner/hubbabubba` — `file_shares` in `ansible/inventory/group_vars/all.yml`,
-documented in `docs/samba.md` §3 "Application shares" — and applied with
-`python scripts/install.py --tags samba`. That is the same boundary every stack
-on that host uses (`docs/podman.md` §4): the host repo prepares, the project
-deploys. `deploy.sh` refuses to run if the directory is missing or unwritable,
-and names what to fix.
-
-Two things must hold on that side, or nothing here works:
-
-- **The directory exists**, at `/srv/appdata/bok/dropzone`. Deliberately not
-  under `/srv/storage`: that pool is three spinning disks that hubbabubba puts
-  into standby after 30 minutes, and a 60-second scan there would keep waking
-  them. `/srv/appdata` is NVMe, and is already snapshotted and backed up.
-- **A POSIX ACL grants `e9wikner`** (`host_acl` in the share declaration).
-  `bok-api` runs rootless with `UserNS=keep-id`, so the container's root *is*
-  that account on the host. Without the grant the scanner cannot move a file —
-  and a full `Underlag/` looks identical whether the scanner is stuck or nobody
-  has dropped anything.
 
 ### The folder contract
 
@@ -327,9 +304,7 @@ the reason. Skatteverket's tax-account export is recognised as 1630 even
 without a code. A `.txt` is always sidecar metadata, never a document.
 
 Files are never deleted, only moved. A file still being written is left alone
-until it has been quiet for `DROPZONE_QUIET_SECONDS` (30 here, up from the
-10-second default: SMB writes straight to the final filename, so that timer is
-the only guard against reading a half-copied PDF).
+until it has been quiet for `DROPZONE_QUIET_SECONDS` (10 seconds by default).
 
 ### Checking it is alive
 

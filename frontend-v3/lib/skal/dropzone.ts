@@ -1,9 +1,9 @@
 /**
  * Dropzonen i webben (modul `skal`, vyn `bocker.dropzone`).
  *
- * Samma mappar som SMB-utdelningen `Bokforing`: en fil som släpps här skrivs
- * i den mappen (`POST /api/v1/intake/dropzone/files`) och läses in av
- * mappskannern vid nästa varv, precis som en fil som kopierats dit i Finder.
+ * Mappintagets mappar på servern: en fil som släpps här skrivs i den mappen
+ * (`POST /api/v1/intake/dropzone/files`) och läses in av mappskannern vid
+ * nästa varv.
  * Webben läser in ingenting själv. `services/dropzone_upload.py`.
  */
 
@@ -202,7 +202,7 @@ export function malBeskrivning(mal: DropzoneMal): string {
   return "underlag (PDF eller bild), kontoutdrag (CSV, med kontonumret i filnamnet) och SIE4-filer: agenten och filändelsen avgör";
 }
 
-/** Mapparna som i utdelningen: översta nivån, med undermapparna under sin förälder. */
+/** Mapparna som på servern: översta nivån, med undermapparna under sin förälder. */
 export interface Mappnod {
   /** Mappens namn på översta nivån, t.ex. `Kontoutdrag`. */
   namn: string;

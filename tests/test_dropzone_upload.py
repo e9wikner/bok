@@ -1,7 +1,6 @@
 """The dropzone from the browser (`services/dropzone_upload.py`).
 
-An upload is written into the dropzone folder and read in by the scanner,
-exactly like a file copied in over SMB.
+An upload is written into the dropzone folder and read in by the scanner.
 """
 
 import hashlib
