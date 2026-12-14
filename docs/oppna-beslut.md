@@ -44,7 +44,10 @@ Det här är kontroller, inte beslut. De kräver en människa, och den första e
    ett raderat underlag, en låst period eller en rättad verifikation.
 4. **Intagspasset körs bara manuellt.** Schemaläggning (t.ex. var femtonde minut med
    tomkö-kontroll) ska läggas på när ett pass kostnad och träffsäkerhet är mätta.
-   `agent_runs.trigger` har redan `'schedule'`.
+   `agent_runs.trigger` har redan `'schedule'`. Siffrorna finns nu per månad under
+   Inställningar → Agentens kostnad (`GET /agent/stats`, `services/agent_stats.py`, #79):
+   kostnad totalt och per underlag, andel bokfört utan människa, beslutskort och
+   avståenden, senare rättelser och modell. Samma siffror underbygger punkt 1.
 5. **Påminnelse om gamla kompletteringar.** Designen vill ha en. Det hör ihop med punkt 4.
 6. **Fritextsvar på ett kopplingsbeslut.** Servern släpper igenom fritext, så ett "nej, inte samma"
    i fritext kopplas om agenten läser det fel. Alternativet är att ett kopplingsbeslut bara kan

@@ -805,12 +805,13 @@ class AgentWorker:
     ) -> None:
         """Accumulate usage/cost, item counters, and
         write `agent_run_events` rows for one finished session."""
+        cost_ore = compute_cost_ore(model, outcome.usage)
         AgentRunRepository.add_usage(
             run_id,
             input_tokens=outcome.usage.input_tokens,
             output_tokens=outcome.usage.output_tokens,
             cache_read_tokens=outcome.usage.cache_read_input_tokens,
-            cost_ore=compute_cost_ore(model, outcome.usage),
+            cost_ore=cost_ore,
         )
         AgentRunRepository.increment_items(
             run_id,
@@ -818,10 +819,15 @@ class AgentWorker:
             posted=1 if outcome.kind == "posted" else 0,
             abstained=1 if outcome.kind == "abstained" else 0,
         )
-        self._write_events(run_id, source, outcome)
+        self._write_events(run_id, source, outcome, cost_ore=cost_ore)
 
     def _write_events(
-        self, run_id: str, source: Optional[IntakeSource], outcome: SessionOutcome
+        self,
+        run_id: str,
+        source: Optional[IntakeSource],
+        outcome: SessionOutcome,
+        *,
+        cost_ore: int = 0,
     ) -> None:
         """One `agent_run_events` row per tool call (`'tool_call'` on
         success, `'error'` on a raised exception), one per non-empty turn
@@ -830,6 +836,10 @@ class AgentWorker:
         raw `LLMTurn`, just enough for a human reading `GET /agent/status`
         (A11) to follow what happened. A statement transaction's session
         has no source (migration 049): its events carry none.
+
+        The outcome row carries the session's own `cost_ore`, so that
+        `services/agent_stats.py` can tell what the underlag cost from what
+        the statement transactions in the same pass cost (#79).
         """
         source_id = source.id if source is not None else None
         for turn_record in outcome.turns:
@@ -867,7 +877,7 @@ class AgentWorker:
         AgentRunRepository.add_event(
             run_id,
             _OUTCOME_EVENT_KIND[outcome.kind],
-            _event_payload(reason=outcome.reason),
+            _event_payload(reason=outcome.reason, cost_ore=cost_ore),
             source_id=source_id,
             voucher_id=outcome.voucher_id,
         )

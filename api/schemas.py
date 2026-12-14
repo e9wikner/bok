@@ -565,6 +565,54 @@ class AgentStatusResponse(BaseModel):
     last_error: Optional[str] = None
 
 
+class AgentStatsModelResponse(BaseModel):
+    """One model's runs in one month, per kind of run (`pass`/`thread`)."""
+
+    model: str
+    kind: str
+    runs: int
+    cost_ore: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+
+
+class AgentStatsMonthResponse(BaseModel):
+    """One month of `GET /api/v1/agent/stats`. Counted by
+    `services/agent_stats.py`, whose docstring says what each figure means.
+    A share is 0..1, `None` when the pass worked on no underlag."""
+
+    month: str
+    cost_ore: int
+    pass_cost_ore: int
+    thread_cost_ore: int
+    passes: int
+    thread_turns: int
+    source_cost_ore: int
+    statement_cost_ore: int
+    statement_sessions: int
+    sources: int
+    cost_per_source_ore: Optional[int] = None
+    cost_per_source_estimated: bool
+    posted_without_human: int
+    abstained: int
+    card: int
+    other: int
+    posted_without_human_share: Optional[float] = None
+    abstained_share: Optional[float] = None
+    card_share: Optional[float] = None
+    agent_vouchers: int
+    corrected_vouchers: int
+    models: List[AgentStatsModelResponse]
+
+
+class AgentStatsResponse(BaseModel):
+    """`GET /api/v1/agent/stats`: the agent's cost and accuracy per month,
+    newest first (#79)."""
+
+    months: List[AgentStatsMonthResponse]
+
+
 # Thread Schemas (§6.2 — `datakontrakt.md` §1)
 
 
