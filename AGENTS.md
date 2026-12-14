@@ -204,6 +204,10 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
   and `WEBAUTHN_ORIGIN` are set, since a browser needs HTTPS (Tailscale on
   hubbabubba). Passkeys, uses and revocations are append-only; the signature
   counter is the highest one in `passkey_uses`.
+- **The year archive is downloaded by a logged-in human only.**
+  `GET /bokslut/{fy}/arkiv.zip` (`services/year_archive.py`, issue #82)
+  packs a locked fiscal year so it can be read without Bok. It holds the
+  payslips' personnummer, so the API key gets `403 human_only`.
 - **`docs/to_agent/*.md` is runtime content, not documentation.** It is read and
   served to agents by `repositories/system_instructions.py` and asserted on by
   `tests/test_agent_entrypoint.py`. Editing it changes system behaviour.

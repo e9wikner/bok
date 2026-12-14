@@ -97,7 +97,7 @@ class BokslutService:
 
     def downloads(self, fiscal_year_id: str) -> List[Dict[str, str]]:
         base = f"/api/v1/bokslut/{fiscal_year_id}/filer"
-        return [
+        files = [
             {
                 "id": "info_sru",
                 "grupp": "Skatteverket",
@@ -155,6 +155,21 @@ class BokslutService:
                 "url": f"{base}/bokforing.si",
             },
         ]
+        # The archive is of a locked year only (services/year_archive.py).
+        if getattr(self._fiscal_year(fiscal_year_id), "locked", False):
+            files.append(
+                {
+                    "id": "arkiv",
+                    "grupp": "arkivering",
+                    "label": "Årsarkiv (zip)",
+                    "beskrivning": (
+                        "Verifikationer, underlag, huvudbok, SIE4 och bokslut,"
+                        " att läsa utan Bok. Innehåller personnummer."
+                    ),
+                    "url": f"/api/v1/bokslut/{fiscal_year_id}/arkiv.zip",
+                }
+            )
+        return files
 
     # ── Siffrorna bakom bokslutsposterna ───────────────────────────────────
     #

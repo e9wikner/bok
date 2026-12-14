@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block extra_css %}
+<style>
+  .account { margin-bottom: 14px; page-break-inside: avoid; }
+  .account-head { font-weight: bold; color: #2c5aa0; border-bottom: 1px solid #2c5aa0; padding-bottom: 2px; margin-bottom: 4px; }
+  table.rows { width: 100%; border-collapse: collapse; font-size: 9pt; table-layout: fixed; }
+  table.rows th { text-align: left; font-weight: 600; color: #555; border-bottom: 1px solid #ccc; padding: 2px 4px; }
+  table.rows td { padding: 2px 4px; vertical-align: top; }
+  table.rows .right { text-align: right; white-space: nowrap; }
+  table.rows tr.balance td { font-weight: 600; }
+  table.rows tr.closing td { border-top: 1px solid #ccc; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="header">
+  <div class="logo-area"><div class="company-name">{{ company.name }}</div>
+    {% if company.org_number %}<div>Org.nr {{ company.org_number }}</div>{% endif %}</div>
+  <div class="doc-info"><div class="doc-title">Huvudbok</div>
+    <div>Räkenskapsår {{ fiscal_year.start_date.isoformat() }} – {{ fiscal_year.end_date.isoformat() }}</div>
+    <div>Utskriven {{ generated_at }}</div></div>
+</div>
+<p class="report-period">Saldo är debet minus kredit. Ingående balans för ett resultatkonto är noll.</p>
+{% if not accounts %}<p>Inga konton med saldo eller transaktioner.</p>{% endif %}
+{% for a in accounts %}
+<div class="account">
+  <div class="account-head">{{ a.code }} {{ a.name }}</div>
+  <table class="rows">
+    <colgroup><col style="width:13%"><col style="width:8%"><col><col style="width:15%"><col style="width:15%"><col style="width:16%"></colgroup>
+    <thead><tr><th>Datum</th><th>Ver</th><th>Text</th><th class="right">Debet</th><th class="right">Kredit</th><th class="right">Saldo</th></tr></thead>
+    <tbody>
+      <tr class="balance"><td></td><td></td><td>Ingående balans</td><td></td><td></td><td class="right">{{ a.opening|format_sek }}</td></tr>
+      {% for r in a.rows %}
+      <tr><td>{{ r.date }}</td><td>{{ r.number }}</td><td>{{ r.text }}</td>
+        <td class="right">{% if r.debit %}{{ r.debit|format_sek }}{% endif %}</td>
+        <td class="right">{% if r.credit %}{{ r.credit|format_sek }}{% endif %}</td>
+        <td class="right">{{ r.balance|format_sek }}</td></tr>
+      {% endfor %}
+      <tr class="balance closing"><td></td><td></td><td>Utgående balans</td>
+        <td class="right">{{ a.debit|format_sek }}</td><td class="right">{{ a.credit|format_sek }}</td>
+        <td class="right">{{ a.closing|format_sek }}</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+{% endblock %}
