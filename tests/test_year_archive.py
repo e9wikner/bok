@@ -57,6 +57,17 @@ def ar(test_db):
 
 @pytest.fixture
 def client(test_db):
+    """A logged-in human: the archive holds personnummer, so the route is
+    `human_only`."""
+    from api.main import app
+    from services.auth import AuthService
+
+    token = AuthService().create_jwt("stefan")
+    return TestClient(app, headers={"Authorization": f"Bearer {token}"})
+
+
+@pytest.fixture
+def agent(test_db):
     from api.main import app
 
     return TestClient(app, headers={"Authorization": f"Bearer {settings.api_key}"})
@@ -132,6 +143,12 @@ class TestArsarkiv:
         assert "arkiv" not in [
             n["id"] for n in client.get(f"/api/v1/bokslut/{ar}").json()["nedladdningar"]
         ]
+
+    def test_bara_en_inloggad_manniska_far_arkivet(self, ar, agent):
+        _lock(ar)
+        r = agent.get(f"/api/v1/bokslut/{ar}/arkiv.zip")
+        assert r.status_code == 403
+        assert r.json()["detail"]["code"] == "human_only"
 
     def test_okant_ar(self, test_db, client):
         assert client.get("/api/v1/bokslut/finns-inte/arkiv.zip").status_code == 404

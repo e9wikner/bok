@@ -8,7 +8,8 @@ GET  /api/v1/bokslut/{fy}/filer/{namn}    INFO.SRU, BLANKETTER.SRU, sru.zip,
                                           arsredovisning.pdf,
                                           faststallelseintyg.pdf
 GET  /api/v1/bokslut/{fy}/arsredovisning.html   förhandsvisning
-GET  /api/v1/bokslut/{fy}/arkiv.zip       årsarkivet, för ett låst år (#82)
+GET  /api/v1/bokslut/{fy}/arkiv.zip       årsarkivet, för ett låst år (#82);
+                                          bara en inloggad människa
 """
 
 from typing import Any, Dict
@@ -17,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
-from api.deps import Caller, get_caller
+from api.deps import Caller, get_caller, get_human_actor
 from domain.validation import ValidationError
 
 router = APIRouter(prefix="/api/v1/bokslut", tags=["bokslut"])
@@ -109,8 +110,10 @@ async def get_arsredovisning_html(fiscal_year_id: str):
 
 
 @router.get("/{fiscal_year_id}/arkiv.zip")
-def get_arkiv(fiscal_year_id: str):
+def get_arkiv(fiscal_year_id: str, actor: str = Depends(get_human_actor)):
     """The year's archive (services/year_archive.py): readable without Bok.
+    It holds the payslips' personnummer, so only a logged-in human gets it;
+    the API key and the review key get `403 human_only`.
     `409 fiscal_year_not_locked` until the year is locked. A plain `def`, so
     the PDFs render in the thread pool rather than on the event loop."""
     from services.year_archive import YearArchiveService
