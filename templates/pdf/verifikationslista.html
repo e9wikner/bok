@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block extra_css %}
+<style>
+  .voucher { margin-bottom: 14px; page-break-inside: avoid; }
+  .voucher-head { font-weight: bold; border-bottom: 1px solid #2c5aa0; padding-bottom: 2px; margin-bottom: 4px; }
+  .voucher-head .nr { color: #2c5aa0; margin-right: 8px; }
+  .voucher-head .date { margin-right: 8px; }
+  .voucher .meta { font-size: 8.5pt; color: #555; margin: 2px 0; }
+  table.rows { width: 100%; border-collapse: collapse; font-size: 9pt; table-layout: fixed; }
+  table.rows th { text-align: left; font-weight: 600; color: #555; border-bottom: 1px solid #ccc; padding: 2px 4px; }
+  table.rows td { padding: 2px 4px; vertical-align: top; }
+  table.rows .right { text-align: right; white-space: nowrap; }
+  table.rows tfoot td { border-top: 1px solid #ccc; font-weight: 600; }
+  .underlag { font-size: 8.5pt; margin: 3px 0 0 0; padding-left: 0; list-style: none; }
+  .underlag li { margin: 1px 0; }
+  .missing { color: #a33; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="header">
+  <div class="logo-area"><div class="company-name">{{ company.name }}</div>
+    {% if company.org_number %}<div>Org.nr {{ company.org_number }}</div>{% endif %}</div>
+  <div class="doc-info"><div class="doc-title">Verifikationslista</div>
+    <div>Räkenskapsår {{ fiscal_year.start_date.isoformat() }} – {{ fiscal_year.end_date.isoformat() }}</div>
+    <div>Utskriven {{ generated_at }}</div></div>
+</div>
+{% if not vouchers %}<p>Inga verifikationer.</p>{% endif %}
+{% for v in vouchers %}
+<div class="voucher">
+  <div class="voucher-head"><span class="nr">{{ v.number }}</span><span class="date">{{ v.date }}</span>{{ v.description }}</div>
+  {% if v.correction_of %}<div class="meta">Rättar {{ v.correction_of }}</div>{% endif %}
+  {% if v.comment %}<div class="meta">{{ v.comment }}</div>{% endif %}
+  <table class="rows">
+    <colgroup><col style="width:9%"><col style="width:30%"><col><col style="width:15%"><col style="width:15%"></colgroup>
+    <thead><tr><th>Konto</th><th>Benämning</th><th>Text</th><th class="right">Debet</th><th class="right">Kredit</th></tr></thead>
+    <tbody>
+    {% for r in v.rows %}
+      <tr><td>{{ r.account }}</td><td>{{ r.name }}</td><td>{{ r.text }}</td>
+        <td class="right">{% if r.debit %}{{ r.debit|format_sek }}{% endif %}</td>
+        <td class="right">{% if r.credit %}{{ r.credit|format_sek }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="3"></td><td class="right">{{ v.debit|format_sek }}</td><td class="right">{{ v.credit|format_sek }}</td></tr></tfoot>
+  </table>
+  <ul class="underlag">
+    {% for u in v.underlag %}<li>Underlag: {{ u }}</li>{% endfor %}
+    {% for s in v.statement %}<li>Kontoutdrag: {{ s }}</li>{% endfor %}
+    {% for l in v.lost %}<li class="missing">Saknas i arkivet: {{ l }}</li>{% endfor %}
+    {% if v.note %}<li class="{% if v.note == 'inget underlag' %}missing{% endif %}">{{ v.note|capitalize }}</li>{% endif %}
+  </ul>
+</div>
+{% endfor %}
+{% endblock %}

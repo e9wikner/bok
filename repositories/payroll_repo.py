@@ -350,6 +350,17 @@ class PayslipRepository:
         return [PayslipRepository._row_to_payslip(row) for row in rows]
 
     @staticmethod
+    def list_paid_between(start: date, end: date) -> List[Payslip]:
+        """Payslips with a payment date from *start* through *end*: a fiscal
+        year's, for its archive (services/year_archive.py)."""
+        rows = db.execute(
+            "SELECT * FROM payslips WHERE payment_date >= ? AND payment_date <= ?"
+            " ORDER BY payment_date, created_at",
+            (start.isoformat(), end.isoformat()),
+        ).fetchall()
+        return [PayslipRepository._row_to_payslip(row) for row in rows]
+
+    @staticmethod
     def list_unbooked() -> List[Payslip]:
         rows = db.execute(
             "SELECT * FROM payslips WHERE voucher_id IS NULL ORDER BY payment_date, created_at"

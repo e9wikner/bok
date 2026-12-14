@@ -8,6 +8,7 @@ GET  /api/v1/bokslut/{fy}/filer/{namn}    INFO.SRU, BLANKETTER.SRU, sru.zip,
                                           arsredovisning.pdf,
                                           faststallelseintyg.pdf
 GET  /api/v1/bokslut/{fy}/arsredovisning.html   förhandsvisning
+GET  /api/v1/bokslut/{fy}/arkiv.zip       årsarkivet, för ett låst år (#82)
 """
 
 from typing import Any, Dict
@@ -105,3 +106,28 @@ async def get_arsredovisning_html(fiscal_year_id: str):
         return render_arsredovisning_html(fiscal_year_id)
     except ValueError as exc:
         raise _not_found(exc)
+
+
+@router.get("/{fiscal_year_id}/arkiv.zip")
+def get_arkiv(fiscal_year_id: str):
+    """The year's archive (services/year_archive.py): readable without Bok.
+    `409 fiscal_year_not_locked` until the year is locked. A plain `def`, so
+    the PDFs render in the thread pool rather than on the event loop."""
+    from services.year_archive import YearArchiveService
+
+    try:
+        content, filename = YearArchiveService().build(fiscal_year_id)
+    except ValueError as exc:
+        raise _not_found(exc)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"error": exc.message, "code": exc.code},
+        )
+    except RuntimeError as exc:  # WeasyPrint saknas
+        raise HTTPException(status_code=500, detail=str(exc))
+    return Response(
+        content=content,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
