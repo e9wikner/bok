@@ -1498,9 +1498,11 @@ class DecisionService:
 def _release_waiting_card(decision_id: str, actor: str) -> List[str]:
     """A dismissed card whose pending row holds underlag out of the intake
     pass's queue -- a fiscal-year card (041), an utläggs card (045), an
-    agreement card (048, which also pauses a standing approval). The row is
+    agreement card (048, which also pauses a standing approval), an
+    abstention card with alternatives (060). The row is
     superseded with its decision; otherwise the underlag would wait for a
     card nobody can answer any more. Returns the underlag it held."""
+    from repositories.abstention_card_repo import AbstentionCardRepository
     from repositories.agreement_booking_repo import AgreementBookingRepository
     from repositories.fiscal_year_proposal_repo import FiscalYearProposalRepository
     from repositories.reimbursement_check_repo import ReimbursementCheckRepository
@@ -1524,6 +1526,12 @@ def _release_waiting_card(decision_id: str, actor: str) -> List[str]:
             booking.id, "superseded", actor=actor, _commit=False
         )
         released.append(booking.intake_source_id)
+    card = AbstentionCardRepository.get_by_decision(decision_id)
+    if card is not None and card.status == "pending":
+        AbstentionCardRepository.resolve(
+            card.id, "superseded", actor=actor, _commit=False
+        )
+        released += card.source_ids
     return released
 
 

@@ -1830,9 +1830,10 @@ class TestCaseTwentySixAppendOnlyToolSurfaceExtended:
 
 
 class TestCaseTwentySevenRegistreraAvstaendeIsUnchanged:
-    """Testfall 27: `registrera_avstaende` behaves exactly as before the
-    module -- same name, same description, same `input_schema`, same
-    position (ninth, index 8) in `AGENT_TOOL_DEFINITIONS`."""
+    """Testfall 27: `registrera_avstaende` keeps its name and its position
+    (ninth, index 8) in `AGENT_TOOL_DEFINITIONS`. Its description and schema
+    changed once, deliberately, when it got `options` and `join_decision_id`
+    (#73, migration 060); they are pinned here as they are now."""
 
     def test_case_27_registrera_avstaende_definition_is_byte_for_byte_unchanged(
         self,
@@ -1844,8 +1845,11 @@ class TestCaseTwentySevenRegistreraAvstaendeIsUnchanged:
         assert tool["name"] == "registrera_avstaende"
         assert tool["description"] == (
             "Registrera ett dokumenterat avstående för ett underlag, med en "
-            "motivering till varför det inte gick att bokföra. Skapar aldrig "
-            "någon verifikation."
+            "motivering till varför det inte gick att bokföra. Ge 2-3 konkreta "
+            "alternativ i options, så blir avståendet ett beslut i Verifikationer "
+            "som användaren svarar på med ett tryck; underlaget bokförs sedan med "
+            "svaret. Gäller samma fråga ett väntande avståendekort, ange dess id i "
+            "join_decision_id i stället. Skapar aldrig någon verifikation."
         )
         assert tool["input_schema"] == RegistreraAvstaendeArgs.model_json_schema()
 

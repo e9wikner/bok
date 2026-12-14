@@ -35,8 +35,10 @@ period_id = fu.period_id
 #: `valuta` to `posta_verifikation` and `foresla_verifikation`. Re-taken when
 #: the argument models' docstrings lost their citations of the removed specs.
 #: Re-taken when `tolka_underlag` got `invoice_number` (migration 057).
+#: Re-taken when `registrera_avstaende` got `options` and `join_decision_id`
+#: (#73, migration 060).
 _FIRST_TWELVE_SHA256 = (
-    "915b10530a282133691764e2f046c7c0a93819f8b3687c43dee29875152a5b84"
+    "e194fd7f1880c70d028ed87056a8afb72eca3646bc585646ca242245558db53d"
 )
 
 

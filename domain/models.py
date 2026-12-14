@@ -627,6 +627,29 @@ class InvoiceProposal:
 
 
 @dataclass
+class AbstentionCard:
+    """An abstention in the intake pass laid out as a decision card with
+    alternatives (`registrera_avstaende` with `options`, migration 060), and
+    the underlag waiting on it. `guidance` maps each alternative's option id
+    to what the pass is told when that alternative is pressed. `status` moves
+    only out of `pending`: `answered` (an alternative or free text: the
+    underlag are back in the queue), `declined` (the way out) or `superseded`
+    (the card was dismissed)."""
+
+    id: str
+    decision_id: str
+    exit_option_id: str
+    thread_id: str
+    status: str
+    created_by: str
+    created_at: datetime
+    resolved_at: Optional[datetime] = None
+    resolved_by: Optional[str] = None
+    guidance: Dict[str, str] = field(default_factory=dict)
+    source_ids: List[str] = field(default_factory=list)
+
+
+@dataclass
 class FiscalYearProposal:
     """A new fiscal year proposed as a decision card in a thread
     (`foresla_rakenskapsar`, migration 041), and the underlag waiting on it.

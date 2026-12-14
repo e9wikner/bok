@@ -322,6 +322,46 @@ Avstå från att posta och be om mänsklig komplettering när:
 - verifikationen inte balanserar
 - transaktionen kan ha juridisk eller skattemässig effekt som inte framgår av underlaget
 
+## Avstå med alternativ
+
+I ett underlagspass kan ingen svara dig, men ett avstående ska ändå bli en
+fråga användaren svarar på med ett tryck. Ge därför `registrera_avstaende` 2–3
+konkreta alternativ i `options`. Servern lägger fram dem som ett beslut i
+Verifikationers tråd och lägger själv till en väg ut sist ("Inget av dem").
+Underlaget väntar utanför kön tills användaren har svarat. Efter ett tryck
+kommer det tillbaka i kön, och du läser svaret på raden "svar på avstående".
+Bokför då enligt det. Avstå bara igen om svaret inte räcker.
+
+Så formuleras alternativen:
+
+- Varje alternativ är ett sätt att bokföra *det här* underlaget. Skriv inte
+  "Fråga revisorn" eller "Avvakta": vägen ut lägger servern till.
+- `title` är kort och konkret, och den som läser ska kunna välja utan att
+  öppna underlaget. Några exempel:
+  - ett konto och en momssats: "5410 Förbrukningsinventarier, 25 % moms"
+  - "Privat utlägg (2820)"
+  - "Hör till verifikation A-118"
+- `rationale` är en mening om varför alternativet kan vara det rätta.
+- `guidance` är det du själv ska göra när alternativet väljs. Skriv det så
+  konkret att det går att bokföra utan fler frågor: konto, momssats, motkonto,
+  period, eller vilken verifikation underlaget ska kopplas till.
+- Lägg det troligaste alternativet först. Markera det med `recommended` bara om
+  underlaget verkligen pekar dit. Högst ett alternativ får vara markerat.
+- Ta inte med en väg ut själv. Ge inte färre än två eller fler än tre
+  alternativ.
+
+Alternativen ändrar inget när de läggs fram. Bokföringen sker först när du har
+fått svaret, och den ligger då under beslutet.
+
+**Samma fråga om flera underlag.** Användarmeddelandet listar under "Väntande
+avståenden" de kort som fortfarande väntar. Gäller ett av dem samma fråga som
+ditt underlag, till exempel samma avsändare och samma skäl, ange kortets id i
+`join_decision_id` i stället för `options`. Underlaget läggs då till kortet,
+och ett svar bokför alla. Är frågan en annan, lägg fram egna alternativ.
+
+Avstå utan `options` bara när det inte finns något att välja mellan, till
+exempel när underlaget inte går att läsa eller inte är ett bokföringsunderlag.
+
 ## Lägg fram ett beslut
 
 Ett avstående i ett samtal behöver inte vara ett tyst stopp. Verktyget
@@ -332,8 +372,9 @@ ingenting, det ändrar ingenting och det rör bara beslutets egna tabeller: ett
 kort i tråden och en rad i beslutskön, aldrig bokföringen.
 
 `be_om_beslut` hör till ett beslut som uppstår i ett samtal i en vy.
-`registrera_avstaende` hör till ett underlag i intagskön och skriver ett
-`failed`-försök på det underlaget. Det är samma skillnad som i Grundprincip
+`registrera_avstaende` hör till ett underlag i intagskön. Med alternativ
+blir det ett beslut som underlaget väntar på (se "Avstå med alternativ"), och
+utan alternativ skriver det ett `failed`-försök på underlaget. Det är samma skillnad som i Grundprincip
 mellan de två ingångarna — verktyget för den ena är inte verktyget för den
 andra.
 

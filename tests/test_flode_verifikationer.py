@@ -852,7 +852,9 @@ _FIRST_TEN = [
 # locking was never the agent's).
 # Re-taken for migration 045 (`comment` and `valuta` on posta_verifikation).
 # Re-taken when the argument models' docstrings lost their spec citations.
-_FIRST_TEN_SHA256 = "2b20cd2a66bae6c870863f2ca162770ae62279af50c60f9e62d2fddf661f6b8b"
+# Re-taken when `registrera_avstaende` got `options` and `join_decision_id`
+# (#73, migration 060).
+_FIRST_TEN_SHA256 = "18a1156c58bfbee67acd68803e64e138d8068cef4db5dc1e9ba0756ea4fdad40"
 
 
 def test_case_22_foresla_verifikation_is_last_and_the_first_ten_are_unchanged():

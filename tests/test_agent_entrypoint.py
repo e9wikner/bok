@@ -366,10 +366,21 @@ def test_agent_process_doc_describes_be_om_beslut_and_when_to_use_it():
     assert "be_om_beslut" in text
     assert "Det postar\ningenting, det ändrar ingenting" in text
     assert "hör till ett beslut som uppstår i ett samtal i en vy" in text
-    assert (
-        "`registrera_avstaende` hör till ett underlag i intagskön och "
-        "skriver ett\n`failed`-försök" in text
-    )
+    assert "`registrera_avstaende` hör till ett underlag i intagskön." in text
+    assert "utan alternativ skriver det ett `failed`-försök på underlaget" in text
+
+
+def test_agent_process_doc_says_how_abstention_options_are_worded():
+    """#73: the wording of an abstention's alternatives is in the instruction
+    before the pass lays any out -- 2-3 concrete ways to book, the server's
+    way out last, and joining a waiting card for the same question."""
+    text = PROCESS_DOC_PATH.read_text(encoding="utf-8")
+
+    assert "## Avstå med alternativ" in text
+    assert "2–3\nkonkreta alternativ i `options`" in text
+    assert "lägger själv till en väg ut sist" in text
+    assert "`join_decision_id`" in text
+    assert "Hör till verifikation A-118" in text
 
 
 def test_agent_process_doc_states_the_decision_options_threshold():
