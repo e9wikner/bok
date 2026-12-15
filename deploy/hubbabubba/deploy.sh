@@ -13,10 +13,6 @@
 #   sudo -u e9wikner install -m 600 /dev/null /srv/appdata/bok/bok.env
 #   # then edit /srv/appdata/bok/bok.env — see README.md in this directory
 #
-# NOT `chown -R`: /srv/appdata/bok/dropzone is an SMB share owned by the file
-# server (rsw:rsw 2770, with a POSIX ACL granting e9wikner). Taking ownership of
-# it would be undone by hubbabubba's daily permission check the next morning.
-#
 # Options:
 #   --no-build     skip the image builds, just re-render quadlets and restart
 #   --force-build  build even if the source did not change
@@ -46,7 +42,7 @@ for arg in "$@"; do
     --force-build) BUILD=force ;;
     --no-pull)     PULL=no ;;
     --branch=?*)   BRANCH=${arg#--branch=} ;;
-    -h|--help)     sed -n '2,28p' "$0"; exit 0 ;;
+    -h|--help)     sed -n '2,24p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -111,50 +107,26 @@ fi
 
 mkdir -p "$APPDATA/data" "$QUADLET_DIR"
 
-# ── preflight: the dropzone share must exist and be writable ─────────────
+# ── the dropzone ─────────────────────────────────────────────────────────
 # bok-api.container sets DROPZONE_ENABLED=true, so a missing or unwritable
 # dropzone is not a degraded deploy — it is a scanner logging
-# `dropzone_dir_missing` every 60 seconds while receipts pile up in a folder
-# nobody is reading. Fail here, naming the check, rather than start like that.
-#
-# The directory is the `Bokforing` SMB share, declared and owned by hubbabubba
-# (file_shares in group_vars/all.yml; docs/samba.md §3 "Application shares").
-# This repo never creates or chowns it — it only asserts the host preparation
-# it depends on actually holds, the same contract homeass and telldus use.
-if [ ! -d "$DROPZONE" ]; then
-  cat >&2 <<EOF
-error: $DROPZONE does not exist.
-
-It is the 'Bokforing' SMB share, declared in the hubbabubba repo:
-  ansible/inventory/group_vars/all.yml  ->  file_shares
-Apply it on this host with:
-  python scripts/install.py --tags samba
-
-To deploy without folder intake instead, remove the DROPZONE_ENABLED line
-from $SCRIPT_DIR/bok-api.container.
-EOF
-  exit 1
-fi
-
+# `dropzone_dir_missing` every 60 seconds and uploads failing in the web UI.
+# The directory is this repo's: create it, and fail here, naming the fix, if an
+# older one is in the way that this account cannot write.
+mkdir -p "$DROPZONE"
 if [ ! -w "$DROPZONE" ] || [ ! -x "$DROPZONE" ]; then
   cat >&2 <<EOF
 error: $DROPZONE is not writable by $(id -un).
 
-The share grants this account through a POSIX ACL, not ownership. Check it:
-  getfacl -p $DROPZONE     # expect user:$(id -un):rwx and default:user:$(id -un):rwx
-
-If it is missing, the grant is not declared (or has drifted). In the hubbabubba
-repo the share needs:
-  host_acl:
-    - { etype: user, entity: "{{ dev_user }}", permissions: rwx }
-then: sudo /usr/local/lib/hubbabubba/permissions.py --fix
+Take it over once, from an admin shell:
+  sudo chown -R $(id -un):$(id -un) $DROPZONE
+  sudo setfacl -R -b $DROPZONE
 EOF
   exit 1
 fi
 
-# The folder contract the scanner reads (services/dropzone.py). Creating them is
-# this repo's job, not the file server's. Only `Utlägg` classifies; everything
-# else goes in `Underlag` and is told apart by extension (a .csv is a statement
+# The folder contract the scanner reads (services/dropzone.py). Only `Utlägg`
+# classifies; everything else goes in `Underlag` and is told apart by extension (a .csv is a statement
 # for the account whose code is in the file name: `1930 oktober.csv`).
 # Folder names are matched case- and NFC/NFD-insensitively, so a folder created
 # on a Mac works too.

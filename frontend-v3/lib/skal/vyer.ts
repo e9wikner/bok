@@ -40,7 +40,7 @@ export type BokslutDel = "bokslut.ink2" | "bokslut.moms" | "bokslut.arsredovisni
 export type Granskningsvy = "bokslut.granskning";
 
 /**
- * Underlag: dropzonens mappar (samma som SMB-utdelningen), i webben. Ingen
+ * Underlag: dropzonens mappar, i webben. Ingen
  * egen tråd — den chattar i Verifikationers, där underlagen bokförs.
  * Servern känner inte nyckeln.
  */

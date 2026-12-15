@@ -1,12 +1,10 @@
-"""The dropzone from the browser: put a file in the folder the SMB share serves.
+"""The dropzone from the browser: put a file in one of the dropzone's folders.
 
-The web view of the dropzone is not a second intake path. An upload is
-written into the same directory tree the ``Bokforing`` share exports, into
-one of the folders the scanner already routes (``services/dropzone.py``), and
-the scanner picks it up on its next tick exactly as it would a file copied in
-over SMB: same classification by folder, same ``_Inläst``/``_Problem``
-handling, same agent pass. A file dropped in the browser and one dropped in
-Finder are indistinguishable afterwards, which is the point.
+An upload is not ingested here. It is written into one of the folders the
+scanner already routes (``services/dropzone.py``), and the scanner picks it up
+on its next tick exactly as it would any file placed there: same
+classification by folder, same ``_Inläst``/``_Problem`` handling, same agent
+pass.
 
 Only the folders listed by :func:`drop_targets` can be written to. The caller
 names a folder from that list, never a path, so nothing here can be steered
@@ -15,7 +13,7 @@ outside the dropzone or into ``_Inläst``/``_Problem``.
 The file is written under a ``.part`` name (which the scanner ignores) and
 renamed into place, so the scanner never sees a half-written file.
 
-There is no comment field. What a file becomes is decided as on the share: by
+There is no comment field. What a file becomes is decided by
 its extension (statement, SIE4 export or underlag) and, for ``Utlägg``, by the
 folder.
 """

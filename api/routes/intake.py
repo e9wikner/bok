@@ -216,7 +216,7 @@ async def get_dropzone_status(actor: str = Depends(get_current_actor)):
 async def get_dropzone_overview(actor: str = Depends(get_current_actor)):
     """The dropzone's folders and what lies in them, for the web view.
 
-    Read off the same directory the SMB share serves: the folders a file can
+    Read off the dropzone directory itself: the folders a file can
     be dropped into, files the scanner has yet to read, `_Problem/` with each
     file's reason, and the latest read-in files.
     """
@@ -229,7 +229,7 @@ async def drop_dropzone_files(
     folder: str = Form(...),
     actor: str = Depends(get_current_actor),
 ):
-    """Put one or more files in a dropzone folder, as if copied in over SMB.
+    """Put one or more files in a dropzone folder, for the scanner to read in.
 
     The folder decides what each file becomes. The scanner reads them in on
     its next tick; nothing is ingested here. Each file succeeds or fails on
