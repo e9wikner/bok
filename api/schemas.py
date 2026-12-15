@@ -685,6 +685,16 @@ class LlmModelRequest(BaseModel):
     model: str = Field(..., min_length=1)
 
 
+class ModelEvalRunRequest(BaseModel):
+    """`POST /api/v1/agent/model-eval/runs` — models to run on a snapshot."""
+
+    models: List[str] = Field(..., min_length=1)
+    #: The newest snapshot when unset.
+    snapshot: Optional[str] = None
+    #: Run model/case pairs that already have a result again.
+    force: bool = False
+
+
 class ThreadMessageRequest(BaseModel):
     """`POST /api/v1/threads/{view_key}/messages` — `{ text, attachments[] }`.
 

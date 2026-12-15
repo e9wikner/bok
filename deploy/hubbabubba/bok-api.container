@@ -16,6 +16,12 @@
 #                     default) so it is not a bind mount nested inside another
 #                     one — that works, but it leaves an empty `dropzone/`
 #                     stub in the SQLite data directory on the host.
+# model-eval volume - /srv/appdata/bok/model-eval, the model evaluation's
+#                     snapshots (scripts/model_eval.py). Inställningar ->
+#                     Modell shows their results and starts runs in this
+#                     container; freezing a snapshot stays a host command.
+#                     They hold copies of the books: created mode 700 by
+#                     deploy.sh, never in git.
 # EnvironmentFile   - the three secrets (API key, JWT secret, admin password)
 #                     live in /srv/appdata/bok/bok.env (mode 600, not in git).
 # Exec              - `--init-db` lays down schema + BAS 2026 accounts and
@@ -31,9 +37,11 @@ Network=host
 UserNS=keep-id:uid=0,gid=0
 Volume=/srv/appdata/bok/data:/app/data:Z
 Volume=/srv/appdata/bok/dropzone:/app/dropzone
+Volume=/srv/appdata/bok/model-eval:/app/model-eval
 Environment=DATABASE_URL=sqlite:////app/data/bokfoering.db
 Environment=DROPZONE_ENABLED=true
 Environment=DROPZONE_DIR=/app/dropzone
+Environment=MODEL_EVAL_DIR=/app/model-eval
 Environment=DEBUG=False
 Environment=AUTH_USERNAME=admin
 Environment=CORS_ORIGINS=http://localhost:3000

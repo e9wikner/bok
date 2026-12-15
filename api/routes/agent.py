@@ -16,6 +16,7 @@ from api.schemas import (
     AgentStatsResponse,
     AgentStatusResponse,
     LlmModelRequest,
+    ModelEvalRunRequest,
     VoucherRowRequest,
 )
 from config import settings
@@ -481,6 +482,71 @@ async def set_agent_model(
                 "details": "A model without a price row cannot be budgeted.",
             },
         )
+
+
+@router.post("/models/refresh", response_model=dict)
+async def refresh_model_list(
+    actor: str = Depends(get_human_actor),
+):
+    """Refresh the models that can be chosen from the gateways' published
+    catalogue (migration 062). New models become choosable, retired ones
+    disappear. Logged-in users only; the API key gets `403 human_only`.
+    Returns the model status and what changed."""
+    from services import llm_catalog
+    from services.llm_selection import LlmSelectionService
+
+    try:
+        changes = llm_catalog.refresh(actor)
+    except llm_catalog.CatalogUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail={"error": str(exc), "code": "catalog_unavailable"},
+        )
+    return {**LlmSelectionService().status(), "changes": changes}
+
+
+def _model_eval_http_error(exc: Exception) -> HTTPException:
+    code = getattr(exc, "code", "model_eval_error")
+    http = {
+        "unknown_snapshot": status.HTTP_404_NOT_FOUND,
+        "eval_running": status.HTTP_409_CONFLICT,
+        "nothing_to_run": status.HTTP_409_CONFLICT,
+    }.get(code, status.HTTP_400_BAD_REQUEST)
+    return HTTPException(status_code=http, detail={"error": str(exc), "code": code})
+
+
+@router.get("/model-eval", response_model=dict)
+async def get_model_eval(
+    snapshot: Optional[str] = None,
+    actor: str = Depends(get_current_actor),
+):
+    """The model evaluation (`scripts/model_eval.py`): the snapshots, one
+    snapshot's results per model (the newest by default) and the run in
+    progress or the last one."""
+    from services.model_eval import ModelEvalError, overview
+
+    try:
+        return overview(snapshot)
+    except ModelEvalError as exc:
+        raise _model_eval_http_error(exc)
+
+
+@router.post(
+    "/model-eval/runs", response_model=dict, status_code=status.HTTP_202_ACCEPTED
+)
+async def start_model_eval_run(
+    request: ModelEvalRunRequest,
+    actor: str = Depends(get_human_actor),
+):
+    """Run the chosen models on a snapshot, in the background. It costs
+    money, so logged-in users only; the API key gets `403 human_only`. One
+    run at a time (`409 eval_running`)."""
+    from services.model_eval import ModelEvalError, start_run
+
+    try:
+        return start_run(request.models, request.snapshot, request.force, actor)
+    except ModelEvalError as exc:
+        raise _model_eval_http_error(exc)
 
 
 @router.post("/test/ping", response_model=dict)

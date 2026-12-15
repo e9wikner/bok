@@ -45,7 +45,13 @@ from api.routes import (
 )
 from config import settings
 from domain.validation import ValidationError
-from services import agent_runtime, dropzone, llm_selection, payroll_auto
+from services import (
+    agent_runtime,
+    dropzone,
+    llm_catalog,
+    llm_selection,
+    payroll_auto,
+)
 
 
 @asynccontextmanager
@@ -59,10 +65,13 @@ async def lifespan(app: FastAPI):
     `db.Database` already hands out thread-local SQLite connections with WAL on,
     so a worker thread needs no new infrastructure.
 
-    Before any of them, a `LLM_DEFAULT_MODEL` from before migration 061 is
-    carried over as the model choice if none is stored yet, so the first pass
-    runs on it (`llm_selection.adopt_legacy_model`).
+    Before any of them, the stored model list is put in force (migration
+    062, `llm_catalog.load_stored_catalog`), and a `LLM_DEFAULT_MODEL` from
+    before migration 061 is carried over as the model choice if none is
+    stored yet, so the first pass runs on it
+    (`llm_selection.adopt_legacy_model`).
     """
+    llm_catalog.load_stored_catalog()
     llm_selection.adopt_legacy_model()
     dropzone.start_background_scanner()
     agent_runtime.start_agent_runtime()

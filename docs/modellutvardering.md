@@ -12,25 +12,42 @@ innehåller företagets böcker och underlag och får aldrig checkas in.
 
 ## Köra igen med nya modeller
 
-1. Lägg till modellen i `_MODELS` i `services/llm/__init__.py`: protokoll
-   (`chat` eller `messages`) och pris från <https://opencode.ai/docs/go/>.
-   Modeller som bara finns på `/responses` (GPT Luna, Grok, Muse) har ingen
-   adapter i Bok. En chat-modell som behöver `reasoning_effort` får en rad i
-   `_REASONING_EFFORT`. Lägg också till cachepriset i
-   `GATEWAY_CHAT_CACHE_READ_ORE` i skriptet, så att kostnadsuppskattningen
-   blir rätt.
-2. Kör mot samma ögonblicksbild, så att resultaten går att jämföra:
+Det enklaste är Inställningar → Modell:
 
-   ```bash
-   venv/bin/python scripts/model_eval.py run --snapshot 2026-10-06 \
-       --models opencode-go/ny-modell --jobs 6
-   ```
+1. **Uppdatera modellistan.** Den hämtas från models.dev, katalogen som
+   OpenCode själv använder, med Zen och Go. Nya modeller blir valbara och de
+   som leverantören fasat ut försvinner. Bara modeller som Bok kan köra tas
+   med: Messages eller Chat Completions (inte `/responses` eller Googles API),
+   verktygsanrop, inte utfasade och inte gratis. Priset räknas om från USD med
+   samma ~10 kr/USD som tabellen i koden. Listan sparas append-only
+   (migration 062).
+2. **Kör en ny jämförelse.** Kryssa i modellerna och tryck Starta. Vyn visar
+   hur många körningar som återstår och vad de ungefär kostar: modellens egen
+   snittkostnad om den körts förut, annars ögonblicksbildens snittokens gånger
+   modellens pris. Körningen sker i API-containern på kopior av
+   ögonblicksbilden (`MODEL_EVAL_DIR`, monterad på `/app/model-eval`) och
+   räknas inte in i agentens dagsbudget. Det går bara att köra en jämförelse
+   åt gången, och färdiga par hoppas över om man inte kryssar i Kör om.
+   Startas API:t om mitt i en körning avbryts den. Starta den igen så
+   fortsätter den där den slutade.
 
-   Färdiga par modell/fall hoppas över, så det går att avbryta och fortsätta.
-   `--retry-errors` kör om par som slutade med fel (t.ex. 429),
-   `--cases A-32,pay-101274` gör ett billigt röktest.
-3. Rapporten skrivs till `<ögonblicksbild>/report.md` och skrivs ut. Den
-   går också att ta fram separat med `report --snapshot 2026-10-06`.
+Resultattabellen och Visa per fall räknar likadant som `report.md`
+(`services/model_eval.py`), mot `cases.json` som den ser ut nu.
+
+Från kommandoraden går det som förut:
+
+```bash
+venv/bin/python scripts/model_eval.py run --snapshot 2026-10-06 \
+    --models opencode-go/ny-modell --jobs 6
+```
+
+`run` läser modellistan ur de riktiga böckerna (`--live-db`, bara läsning),
+eller ur `--catalog-json`. Utan en uppdaterad lista gäller tabellen `_MODELS`
+i `services/llm/__init__.py`. En chat-modell som behöver `reasoning_effort`
+får en rad i `_REASONING_EFFORT`. `--retry-errors` kör om par som slutade med
+fel (t.ex. 429), `--cases A-32,pay-101274` gör ett billigt röktest. Rapporten
+skrivs till `<ögonblicksbild>/report.md`, och `report --snapshot 2026-10-06`
+tar fram den separat.
 
 ## Ny ögonblicksbild
 
