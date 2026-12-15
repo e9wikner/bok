@@ -205,6 +205,15 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
   stored model that has left the price table falls back to it). API keys
   (`LLM_API_KEY`, `LLM_GO_API_KEY`) are secrets, not settings, and stay in the
   environment.
+  The models that can be chosen are a list a human refreshes from the
+  gateways' catalogue (`POST /agent/models/refresh`, models.dev,
+  `services/llm_catalog.py`, migration 062, append-only, `human_only`). The
+  newest refresh replaces the built-in `_MODELS` table whole, held in memory
+  by `services.llm.set_catalog`: a retired model drops out and shows as
+  retired if it was chosen. The same view shows the model evaluation
+  (`services/model_eval.py`, snapshots in `MODEL_EVAL_DIR`) and starts
+  `scripts/model_eval.py run` as a child process (`human_only`, one at a
+  time). Freezing a snapshot stays a host command.
 - **A review is started with a temporary key that a human copies.** The
   Granskning view's "Kopiera uppdrag till agent" calls
   `POST /api/v1/review/tokens` (`human_only`). That returns a prompt holding a

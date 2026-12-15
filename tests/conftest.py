@@ -79,6 +79,11 @@ def test_db(_migrated_template):
     # Cleanup
     db.disconnect()
     db.db_path = original_path
+    # A refreshed model list is held in memory (services/llm.set_catalog);
+    # the next test starts from the built-in table, as a fresh database does.
+    from services.llm import set_catalog
+
+    set_catalog(None)
     # WAL mode leaves -wal/-shm beside the file when a connection on another
     # thread is still open; left behind they filled /tmp (4 MB per test).
     for leftover in (path, f"{path}-wal", f"{path}-shm"):

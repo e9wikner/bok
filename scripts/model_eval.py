@@ -22,9 +22,11 @@ expected rows. The live books are only ever read, never written.
     # 4. Report (also written to <snapshot>/report.md)
     venv/bin/python scripts/model_eval.py report --snapshot 2026-10-01
 
-A new model needs a row in `services/llm/_MODELS` (protocol and price);
-then run step 3 with its id against the same snapshot. `--cases` limits a
-run to some case ids, e.g. for a cheap smoke test.
+A new model must be in the model list: refresh it in Inställningar ->
+Modell (or add a row to `services/llm/_MODELS`); then run step 3 with its id
+against the same snapshot. `run` reads the list in force from the live books
+(`--live-db`), or from `--catalog-json`, which is how the Modell view starts
+a run. `--cases` limits a run to some case ids, e.g. for a cheap smoke test.
 
 Snapshots live in --root (default /srv/appdata/bok/model-eval), outside the
 repo: they hold the company's books and underlag and must never be
@@ -50,6 +52,15 @@ from pathlib import Path
 from typing import Any, Optional
 
 REPO = Path(__file__).resolve().parent.parent
+# Run as `python scripts/model_eval.py`: the repo is not on the path yet.
+sys.path.insert(0, str(REPO))
+
+# Scoring is shared with the Modell view, so both count the same way. It
+# imports only config and the audit repository: no database is opened here.
+from services.model_eval import result_path as _result_path  # noqa: E402
+from services.model_eval import score as _score  # noqa: E402
+from services.model_eval import summarize  # noqa: E402
+
 DEFAULT_ROOT = Path("/srv/appdata/bok/model-eval")
 DEFAULT_LIVE_DB = Path("/srv/appdata/bok/data/bokfoering.db")
 DEFAULT_LIVE_DATA = Path("/srv/appdata/bok/data")
@@ -214,10 +225,6 @@ def cmd_freeze(args: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _result_path(snap: Path, model: str, case_id: str) -> Path:
-    return snap / "results" / model.replace("/", "__") / f"{case_id}.json"
-
-
 def cmd_run(args: argparse.Namespace) -> None:
     snap = args.root / args.snapshot
     cases = json.loads((snap / "cases.json").read_text())
@@ -225,6 +232,7 @@ def cmd_run(args: argparse.Namespace) -> None:
         wanted = set(args.cases.split(","))
         cases = [c for c in cases if c["id"] in wanted]
     models = args.models.split(",")
+    catalog_json = _resolve_catalog(args)
 
     jobs = []
     for model in models:
@@ -254,6 +262,8 @@ def cmd_run(args: argparse.Namespace) -> None:
             "--env",
             str(args.env),
         ]
+        if catalog_json:
+            cmd += ["--catalog-json", catalog_json]
         path = _result_path(snap, model, case_id)
         # A rerun replaces the old result; a stale error must not survive it.
         path.unlink(missing_ok=True)
@@ -287,6 +297,42 @@ def cmd_run(args: argparse.Namespace) -> None:
         for future in concurrent.futures.as_completed(futures):
             print(future.result(), flush=True)
     cmd_report(args)
+
+
+def _resolve_catalog(args: argparse.Namespace) -> Optional[str]:
+    """The model list the workers use, as a JSON file, or None for the
+    built-in table. The workers run on a copy of old books, which has no
+    stored list (migration 062), so `run` hands them the one in force:
+    `--catalog-json` if given (the Modell view writes one), else the newest
+    refresh in the live books, read read-only."""
+    if args.catalog_json:
+        return str(args.catalog_json)
+    if not args.live_db.exists():
+        return None
+    conn = _ro(args.live_db)
+    try:
+        refresh = conn.execute(
+            "SELECT id FROM llm_catalog_refreshes ORDER BY rowid DESC LIMIT 1"
+        ).fetchone()
+        if refresh is None:
+            return None
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT model, protocol, input_ore_per_million_tokens, "
+                "output_ore_per_million_tokens, "
+                "cache_read_ore_per_million_tokens FROM llm_catalog_models "
+                "WHERE refresh_id = ? ORDER BY position",
+                (refresh["id"],),
+            )
+        ]
+    except sqlite3.OperationalError:
+        return None  # books from before migration 062
+    finally:
+        conn.close()
+    path = args.root / args.snapshot / "catalog.json"
+    path.write_text(json.dumps(rows))
+    return str(path)
 
 
 def _prepare_case_db(db_path: Path, snap: Path, case: dict) -> None:
@@ -336,39 +382,14 @@ def _prepare_case_db(db_path: Path, snap: Path, case: dict) -> None:
 
 
 def _load_env(path: Path) -> None:
+    # In the API container the environment is already set and there is no
+    # env file: the Modell view starts runs there.
+    if not path.is_file():
+        return
     for line in path.read_text().splitlines():
         if "=" in line and not line.lstrip().startswith("#"):
             key, value = line.split("=", 1)
             os.environ.setdefault(key.strip(), value.strip().strip("'\""))
-
-
-def _net_by_account(rows: list[dict]) -> dict[str, int]:
-    net: dict[str, int] = defaultdict(int)
-    for row in rows:
-        net[str(row["account"])] += int(row["debit"]) - int(row["credit"])
-    return {account: amount for account, amount in net.items() if amount}
-
-
-def _score(expected: dict, booked: Optional[dict]) -> str:
-    if booked is None:
-        return "no_booking"
-    want, got = _net_by_account(expected["rows"]), _net_by_account(booked["rows"])
-    # A receipt in foreign currency fixes no SEK amount: the conversion
-    # differs between the card statement and any rate a model uses. Such a
-    # case sets "amount_tolerance" (a fraction, e.g. 0.05) and each account's
-    # amount may differ by that much; the accounts must still match.
-    tolerance = float(expected.get("amount_tolerance") or 0)
-    same_amounts = set(want) == set(got) and all(
-        abs(got[account] - amount) <= abs(amount) * tolerance
-        for account, amount in want.items()
-    )
-    if same_amounts:
-        if expected.get("date") and expected["date"] != booked["date"]:
-            return "right_rows_wrong_date"
-        return "correct"
-    if set(want) == set(got):
-        return "right_accounts_wrong_amounts"
-    return "wrong"
 
 
 def cmd_worker(args: argparse.Namespace) -> None:
@@ -388,7 +409,6 @@ def cmd_worker(args: argparse.Namespace) -> None:
         _load_env(args.env)
         os.environ["DATABASE_URL"] = f"sqlite:///{db_path}"
         os.environ["INTAKE_DIR"] = str(snap / "intake")
-        sys.path.insert(0, str(REPO))
 
         # Imported only now, after the environment points at the scratch copy.
         from repositories.period_repo import PeriodRepository
@@ -396,7 +416,11 @@ def cmd_worker(args: argparse.Namespace) -> None:
         from services.agent_session import run_session
         from services.agent_tools import derive_posting_idempotency_key
         from services.intake import IntakeService
-        from services.llm import get_model_info
+        from services.llm import get_model_info, set_catalog
+        from services.llm_catalog import catalog_from_json
+
+        if args.catalog_json:
+            set_catalog(catalog_from_json(json.loads(args.catalog_json.read_text())))
 
         # The original posting's idempotency record would answer every new
         # attempt with idempotency_key_reuse: the key is per underlag.
@@ -529,34 +553,20 @@ _SYMBOL = {
 
 def cmd_report(args: argparse.Namespace) -> None:
     snap = args.root / args.snapshot
-    meta = json.loads((snap / "meta.json").read_text())
-    cases = json.loads((snap / "cases.json").read_text())
-    expected = {case["id"]: case["expected"] for case in cases}
-    results: dict[str, dict[str, dict]] = defaultdict(dict)
-    for path in sorted((snap / "results").glob("*/*.json")):
-        result = json.loads(path.read_text())
-        if result["case"] not in expected:
-            continue  # a case since removed from cases.json
-        if result["verdict"] != "error":
-            # Scored against the answer key as it is now, so a corrected
-            # cases.json takes effect without running any model again.
-            result["verdict"] = _score(expected[result["case"]], result.get("booked"))
-        results[result["model"]][result["case"]] = result
-    if not results:
+    summary = summarize(snap)
+    if not summary["models"]:
         print("no results yet")
         return
-
-    def mean(values: list[float]) -> float:
-        return sum(values) / len(values) if values else 0.0
+    cases = summary["cases"]
 
     lines = [
-        f"# Model evaluation: snapshot {meta['name']}",
+        f"# Model evaluation: snapshot {summary['name']}",
         "",
-        f"Frozen {meta['frozen_at']} at commit {meta['repo_commit']}, bookkeeping "
-        f"instructions v{meta['instructions_version']}, {len(cases)} cases "
-        f"({sum(c.get('verified', False) for c in cases)} with a verified answer "
-        "key). Unverified expected rows are the books' own bookings, mostly "
-        "made by the agent (GLM-5.3) -- a bias in its favour.",
+        f"Frozen {summary['frozen_at']} at commit {summary['repo_commit']}, "
+        f"bookkeeping instructions v{summary['instructions_version']}, "
+        f"{len(cases)} cases ({sum(c['verified'] for c in cases)} with a "
+        "verified answer key). Unverified expected rows are the books' own "
+        "bookings, mostly made by the agent (GLM-5.3) -- a bias in its favour.",
         "",
         "**correct** = same net amount per account and same date. **wrong** = "
         "booked with other accounts (the harmful kind). **none** = abstained or "
@@ -568,32 +578,22 @@ def cmd_report(args: argparse.Namespace) -> None:
         "| s/case | in tok | out tok | reasoning | öre bok | öre gw est. |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
-    ranked = sorted(
-        results.items(),
-        key=lambda kv: (
-            -sum(r["verdict"] == "correct" for r in kv[1].values()),
-            sum(r["verdict"] == "wrong" for r in kv[1].values()),
-        ),
-    )
-    for model, by_case in ranked:
-        done = [r for r in by_case.values() if r["verdict"] != "error"]
-        count = lambda verdict: sum(  # noqa: E731
-            r["verdict"] == verdict for r in by_case.values()
-        )
+    for m in summary["models"]:
+        count = m["counts"]
         lines.append(
-            f"| {model} | {len(by_case)} | {count('correct')} | "
-            f"{count('right_rows_wrong_date')} | "
-            f"{count('right_accounts_wrong_amounts')} | {count('wrong')} | "
-            f"{count('no_booking')} | {count('error')} | "
-            f"{mean([r['seconds'] for r in done]):.0f} | "
-            f"{mean([r['input_tokens'] for r in done]):,.0f} | "
-            f"{mean([r['output_tokens'] for r in done]):,.0f} | "
-            f"{mean([r['reasoning_tokens'] for r in done]):,.0f} | "
-            f"{mean([r['cost_ore_bok'] for r in done]):.0f} | "
-            f"{mean([r['cost_ore_gateway_estimate'] for r in done]):.0f} |"
+            f"| {m['model']} | {m['runs']} | {count['correct']} | "
+            f"{count['right_rows_wrong_date']} | "
+            f"{count['right_accounts_wrong_amounts']} | {count['wrong']} | "
+            f"{count['no_booking']} | {count['error']} | "
+            f"{m['seconds_per_case']:.0f} | "
+            f"{m['input_tokens_per_case']:,.0f} | "
+            f"{m['output_tokens_per_case']:,.0f} | "
+            f"{m['reasoning_tokens_per_case']:,.0f} | "
+            f"{m['cost_ore_per_case']:.0f} | "
+            f"{m['gateway_cost_ore_per_case']:.0f} |"
         )
 
-    models = [model for model, _ in ranked]
+    models = summary["models"]
     lines += [
         "",
         "## Per case",
@@ -601,15 +601,14 @@ def cmd_report(args: argparse.Namespace) -> None:
         "✓ correct · ≈d right rows, wrong date · ≈a right accounts, wrong amounts "
         "· ✗ wrong · – no booking · E error",
         "",
-        "| case | underlag | " + " | ".join(m.split("/")[-1] for m in models) + " |",
+        "| case | underlag | "
+        + " | ".join(m["model"].split("/")[-1] for m in models)
+        + " |",
         "|---|---|" + "---|" * len(models),
     ]
     for case in cases:
-        marks = [
-            _SYMBOL.get(results[m].get(case["id"], {}).get("verdict", ""), " ")
-            for m in models
-        ]
-        verified = "" if case.get("verified") else " *"
+        marks = [_SYMBOL.get(m["verdicts"].get(case["id"], ""), " ") for m in models]
+        verified = "" if case["verified"] else " *"
         lines.append(
             f"| {case['id']}{verified} | {case['filename'][:40]} | "
             + " | ".join(marks)
@@ -652,6 +651,17 @@ def main() -> None:
     run.add_argument("--force", action="store_true", help="rerun finished pairs")
     run.add_argument("--retry-errors", action="store_true")
     run.add_argument("--env", type=Path, default=DEFAULT_ENV)
+    run.add_argument(
+        "--catalog-json",
+        type=Path,
+        help="the model list to use (default: the live books' newest refresh)",
+    )
+    run.add_argument(
+        "--live-db",
+        type=Path,
+        default=DEFAULT_LIVE_DB,
+        help="read the model list from these books when --catalog-json is unset",
+    )
     run.set_defaults(func=cmd_run)
 
     report = sub.add_parser("report", help="summarize the results")
@@ -663,6 +673,7 @@ def main() -> None:
     worker.add_argument("--model", required=True)
     worker.add_argument("--case", required=True)
     worker.add_argument("--env", type=Path, default=DEFAULT_ENV)
+    worker.add_argument("--catalog-json", type=Path)
     worker.set_defaults(func=cmd_worker)
 
     args = parser.parse_args()

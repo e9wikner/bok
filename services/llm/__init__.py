@@ -204,7 +204,8 @@ class UnknownModelError(Exception):
     def __init__(self, model: str) -> None:
         super().__init__(
             f"No price row for model {model!r}. "
-            "Add one to services/llm/_MODELS before this model may run."
+            "Refresh the model list (Inställningar -> Modell) or add one to "
+            "services/llm/_MODELS before this model may run."
         )
         self.model = model
 
@@ -283,6 +284,12 @@ def gateway_headers(session_id: Optional[str]) -> dict[str, str]:
     return headers
 
 
+# The built-in catalogue: what may be chosen until a human refreshes the
+# list from the gateways' published catalogue (`services/llm_catalog.py`,
+# migration 062). After the first refresh the stored list replaces this one
+# entirely -- see `set_catalog` -- so a model the provider has retired stops
+# being offered, and a new one becomes choosable without a release.
+#
 # Every model has an explicit protocol and price row -- no inference from
 # the name. A substring rule ("claude" means Messages) held on Zen, but Go
 # serves Qwen and MiniMax over Messages too, and a rule that is right by
@@ -472,13 +479,33 @@ def reasoning_effort_for(model: str) -> Optional[ReasoningEffort]:
     return _REASONING_EFFORT.get(model)
 
 
+#: The catalogue in force when it is not the built-in `_MODELS`: the newest
+#: refresh, loaded at startup and swapped in whole after each refresh. One
+#: dict assignment, so a thread reading it sees the old or the new list,
+#: never half of one.
+_catalog: Optional[dict[str, tuple[ProtocolName, ModelPrice]]] = None
+
+Catalog = dict[str, tuple[ProtocolName, ModelPrice]]
+
+
+def set_catalog(models: Optional[Catalog]) -> None:
+    """Replace the catalogue every lookup reads; `None` restores `_MODELS`."""
+    global _catalog
+    _catalog = dict(models) if models is not None else None
+
+
+def current_catalog() -> Catalog:
+    """The catalogue in force: the stored one, else the built-in table."""
+    return _catalog if _catalog is not None else _MODELS
+
+
 def get_model_info(model: str) -> ModelInfo:
     """Resolve a model id to its gateway, protocol and price row.
 
     Raises `UnknownModelError` if the model has no row -- that is a hard
     error by design, not a fallback to a default price.
     """
-    row = _MODELS.get(model)
+    row = current_catalog().get(model)
     if row is None:
         raise UnknownModelError(model)
     protocol, price = row
@@ -497,4 +524,4 @@ def get_model_info(model: str) -> ModelInfo:
 
 def list_models() -> list[ModelInfo]:
     """Every registered model, in table order -- what a human may choose from."""
-    return [get_model_info(model) for model in _MODELS]
+    return [get_model_info(model) for model in current_catalog()]

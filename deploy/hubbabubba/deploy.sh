@@ -106,6 +106,11 @@ if [ "$(env_value AGENT_RUNTIME_ENABLED | tr '[:upper:]' '[:lower:]')" = true ] 
 fi
 
 mkdir -p "$APPDATA/data" "$QUADLET_DIR"
+# The model evaluation's snapshots, mounted into bok-api (Podman refuses to
+# start a container whose bind-mount source is missing). Copies of the books:
+# readable by this account only.
+mkdir -p "$APPDATA/model-eval"
+chmod 700 "$APPDATA/model-eval"
 
 # ── the dropzone ─────────────────────────────────────────────────────────
 # bok-api.container sets DROPZONE_ENABLED=true, so a missing or unwritable

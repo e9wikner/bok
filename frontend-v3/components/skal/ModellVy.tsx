@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { FALT, Falt, Knapp, Rubrik } from "@/components/skal/Formular";
+import { ModellJamforelse } from "@/components/skal/ModellJamforelse";
 import { VyBanner } from "@/components/skal/VyBanner";
 import { VyHeaderStatus } from "@/components/skal/VyHeaderStatus";
 import { VyRadSkelett } from "@/components/skal/VyRad";
@@ -11,7 +12,9 @@ import { lageFarg } from "@/lib/skal/lage";
 import {
   MODELL_NYCKEL,
   type Modellstatus,
+  andringText,
   leverantorer,
+  listaText,
   modellApi,
   modellStatus,
   modellerFor,
@@ -23,6 +26,9 @@ import {
  * Modell (`installningar.modell`): vilken leverantör och modell agenten kör på,
  * för passet och för trådarna. Valet sparas av en inloggad människa; en tråd
  * som redan finns byter modell från nästa tur. Ingen egen tråd.
+ *
+ * Under valet: listan över valbara modeller, som en människa uppdaterar från
+ * leverantörernas katalog, och jämförelsen av modellerna på underlagspasset.
  */
 export function ModellVy({ titel, variant }: { titel: string; variant: "desktop" | "mobil" }) {
   const { data, isError } = useQuery({
@@ -61,13 +67,25 @@ export function ModellVy({ titel, variant }: { titel: string; variant: "desktop"
             <VyRadSkelett />
           </div>
         ) : (
-          <Val key={data.model} status={data} sparat={sparat} setSparat={setSparat} />
+          <Val
+            key={`${data.model}|${data.catalog?.refreshed_at ?? ""}`}
+            status={data}
+            sparat={sparat}
+            setSparat={setSparat}
+          />
         )}
 
         <div className="pt-5 text-[13px] leading-[1.55] text-bok-text-svag [text-wrap:pretty]">
           Valet gäller agentens pass och alla trådar. Körningar som redan gjorts behåller den modell som svarade.
           Nycklarna till leverantörerna ligger i serverns inställningar och visas inte här.
         </div>
+
+        {data && (
+          <>
+            <Lista status={data} />
+            <ModellJamforelse status={data} />
+          </>
+        )}
       </div>
     </div>
   );
@@ -202,5 +220,53 @@ function Val({
         )}
       </div>
     </form>
+  );
+}
+
+/**
+ * Listan över valbara modeller: hämtas från leverantörernas katalog när en
+ * människa ber om det. Nya modeller blir valbara och de som leverantören
+ * tagit bort försvinner (en vald modell som försvinner visas som pensionerad).
+ */
+function Lista({ status }: { status: Modellstatus }) {
+  const queryClient = useQueryClient();
+  const [resultat, setResultat] = useState<string | null>(null);
+  const [fel, setFel] = useState<string | null>(null);
+  const uppdatera = useMutation({
+    mutationFn: modellApi.uppdateraLista,
+    onMutate: () => {
+      setFel(null);
+      setResultat(null);
+    },
+    onSuccess: ({ changes, ...svar }) => {
+      queryClient.setQueryData(MODELL_NYCKEL, svar);
+      setResultat(andringText(changes));
+    },
+    onError: (e) => setFel(felText(e, "Modellistan kunde inte uppdateras.")),
+  });
+
+  return (
+    <section aria-label="Modellista">
+      <Rubrik>Modellista</Rubrik>
+      <div className="text-[13px] leading-[1.55] text-bok-text-2 [text-wrap:pretty]">
+        {listaText(status.catalog)} {status.options.length} modeller kan väljas. Modeller som Bok inte kan köra, som
+        är gratis eller som leverantören fasat ut tas inte med.
+      </div>
+      {resultat && (
+        <div className="mt-3">
+          <VyBanner ton="klart" text={resultat} />
+        </div>
+      )}
+      {fel && (
+        <div className="mt-3">
+          <VyBanner ton="fel" text={fel} />
+        </div>
+      )}
+      <div className="pt-3">
+        <Knapp type="button" sekundar disabled={uppdatera.isPending} onClick={() => uppdatera.mutate()}>
+          {uppdatera.isPending ? "Hämtar…" : "Uppdatera modellistan"}
+        </Knapp>
+      </div>
+    </section>
   );
 }

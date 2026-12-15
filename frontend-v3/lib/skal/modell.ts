@@ -24,7 +24,25 @@ export interface Modellval {
   key_configured: boolean;
 }
 
+/** Var listan över valbara modeller kommer ifrån (migration 062). */
+export interface Modellista {
+  /** `builtin`: tabellen i koden, ingen uppdatering har gjorts än. Annars adressen den hämtades från. */
+  source: string;
+  refreshed_at: string | null;
+  refreshed_by: string | null;
+}
+
+/** Vad en uppdatering av modellistan ändrade. */
+export interface Listandring {
+  models: number;
+  added: string[];
+  removed: string[];
+  repriced: string[];
+  fallback_missing: boolean;
+}
+
 export interface Modellstatus {
+  catalog: Modellista;
   model: string;
   /** `retired`: den sparade modellen finns inte längre i prislistan, så servern kör reservmodellen (`model`). */
   source: "chosen" | "default" | "retired";
@@ -44,7 +62,145 @@ export const modellApi = {
     const { data } = await apiClient.put<Modellstatus>("/api/v1/agent/model", { model });
     return data;
   },
+  uppdateraLista: async (): Promise<Modellstatus & { changes: Listandring }> => {
+    const { data } = await apiClient.post<Modellstatus & { changes: Listandring }>("/api/v1/agent/models/refresh");
+    return data;
+  },
 };
+
+/** "Hämtad 15 dec 2026 av stefan" eller att den inbyggda listan gäller. */
+export function listaText(l: Modellista | undefined): string {
+  if (!l || l.source === "builtin" || !l.refreshed_at) {
+    return "Den inbyggda listan gäller. Den har inte uppdaterats från leverantörerna än.";
+  }
+  const dag = new Date(l.refreshed_at).toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric" });
+  return `Hämtad från leverantörernas katalog ${dag} av ${l.refreshed_by}.`;
+}
+
+/** Vad uppdateringen gjorde, i en mening. */
+export function andringText(c: Listandring): string {
+  const delar: string[] = [];
+  if (c.added.length) delar.push(`${c.added.length} nya (${c.added.map(kortNamn).join(", ")})`);
+  if (c.removed.length) delar.push(`${c.removed.length} borttagna (${c.removed.map(kortNamn).join(", ")})`);
+  if (c.repriced.length) delar.push(`${c.repriced.length} med nytt pris`);
+  const text = delar.length
+    ? `Listan har ${c.models} modeller: ${delar.join(", ")}.`
+    : `Listan är oförändrad: ${c.models} modeller.`;
+  return c.fallback_missing ? `${text} Serverns reservmodell finns inte längre, så välj en modell.` : text;
+}
+
+/** "opencode-go/glm-5.3" → "glm-5.3". */
+export function kortNamn(model: string): string {
+  return model.slice(model.indexOf("/") + 1);
+}
+
+// --- Jämförelsen (scripts/model_eval.py, GET/POST /api/v1/agent/model-eval) ---
+
+export const JAMFORELSE_NYCKEL = ["skal", "modell", "jamforelse"] as const;
+
+export type Utfall =
+  | "correct"
+  | "right_rows_wrong_date"
+  | "right_accounts_wrong_amounts"
+  | "wrong"
+  | "no_booking"
+  | "error";
+
+export interface Jamforelsemodell {
+  model: string;
+  runs: number;
+  counts: Record<Utfall, number>;
+  seconds_per_case: number;
+  input_tokens_per_case: number;
+  output_tokens_per_case: number;
+  reasoning_tokens_per_case: number;
+  cost_ore_per_case: number;
+  gateway_cost_ore_per_case: number;
+  verdicts: Record<string, Utfall>;
+}
+
+export interface Ogonblicksbild {
+  name: string;
+  frozen_at: string | null;
+  repo_commit: string | null;
+  instructions_version: number | null;
+  cases: { id: string; filename: string; verified: boolean }[];
+  models: Jamforelsemodell[];
+  input_tokens_per_case: number;
+  output_tokens_per_case: number;
+}
+
+export interface Jamforelsekorning {
+  id: string;
+  snapshot: string;
+  models: string[];
+  started_by: string;
+  started_at: string;
+  finished_at: string | null;
+  running: boolean;
+  failed: boolean;
+  log_tail: string | null;
+  done: number;
+  total: number;
+}
+
+export interface Jamforelse {
+  snapshots: string[];
+  snapshot: Ogonblicksbild | null;
+  run: Jamforelsekorning | null;
+}
+
+export const jamforelseApi = {
+  hamta: async (snapshot?: string): Promise<Jamforelse> => {
+    const { data } = await apiClient.get<Jamforelse>("/api/v1/agent/model-eval", {
+      params: snapshot ? { snapshot } : undefined,
+    });
+    return data;
+  },
+  starta: async (b: { models: string[]; snapshot?: string; force: boolean }): Promise<Jamforelsekorning> => {
+    const { data } = await apiClient.post<Jamforelsekorning>("/api/v1/agent/model-eval/runs", b);
+    return data;
+  },
+};
+
+export const UTFALL_TECKEN: Record<Utfall, string> = {
+  correct: "✓",
+  right_rows_wrong_date: "≈d",
+  right_accounts_wrong_amounts: "≈b",
+  wrong: "✗",
+  no_booking: "–",
+  error: "E",
+};
+
+/** Fall som en körning av `model` skulle köra: de utan resultat eller med fel, eller alla med `omKor`. */
+export function kvarAttKora(snap: Ogonblicksbild, model: string, omKor: boolean): number {
+  if (omKor) return snap.cases.length;
+  const m = snap.models.find((x) => x.model === model);
+  const klara = m ? Object.values(m.verdicts).filter((v) => v !== "error").length : 0;
+  return Math.max(snap.cases.length - klara, 0);
+}
+
+/**
+ * Uppskattad kostnad i öre för att köra `model` på `fall` fall: modellens egen
+ * snittkostnad om den körts förut, annars ögonblicksbildens snittokens gånger
+ * modellens pris.
+ */
+export function uppskattadKostnad(snap: Ogonblicksbild, val: Modellval, fall: number): number {
+  const m = snap.models.find((x) => x.model === val.model);
+  const perFall =
+    m && m.cost_ore_per_case > 0
+      ? m.cost_ore_per_case
+      : (snap.input_tokens_per_case * val.input_ore_per_million_tokens +
+          snap.output_tokens_per_case * val.output_ore_per_million_tokens) /
+        1_000_000;
+  return perFall * fall;
+}
+
+/** Öre → "ca 3 kr" / "under 1 kr". */
+export function kronorUngefar(ore: number): string {
+  if (ore < 100) return "under 1 kr";
+  return `ca ${Math.round(ore / 100)} kr`;
+}
 
 export interface Leverantor {
   key: string;

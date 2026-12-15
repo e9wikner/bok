@@ -142,7 +142,10 @@ class LlmSelectionService:
                     "key_configured": bool(api_key),
                 }
             )
+        from services import llm_catalog
+
         return {
+            "catalog": llm_catalog.status(),
             "model": model,
             "source": source,
             "retired_model": (

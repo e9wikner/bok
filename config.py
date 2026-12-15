@@ -112,6 +112,14 @@ class Settings(BaseSettings):
     llm_go_base_url: str = os.getenv("LLM_GO_BASE_URL", "https://opencode.ai/zen/go/v1")
     # Same rule as `llm_api_key`: never log, print, or surface it.
     llm_go_api_key: str = os.getenv("LLM_GO_API_KEY", "")
+    # Where a refresh of the model list reads the gateways' catalogue
+    # (services/llm_catalog.py). models.dev is the catalogue OpenCode itself
+    # ships; its `opencode` and `opencode-go` entries are Zen and Go.
+    llm_catalog_url: str = os.getenv("LLM_CATALOG_URL", "https://models.dev/api.json")
+    # The model evaluation's snapshots (scripts/model_eval.py), read and run
+    # from Inställningar -> Modell. They hold the company's books, so the
+    # folder lives outside the repo; absent means no benchmark to show.
+    model_eval_dir: str = os.getenv("MODEL_EVAL_DIR", "/srv/appdata/bok/model-eval")
     # The caps. Checked between source documents and between
     # tool turns, never inside a `with db.transaction():`.
     agent_max_tool_turns_per_item: int = int(

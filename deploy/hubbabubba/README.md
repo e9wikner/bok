@@ -26,6 +26,7 @@ one-time setup that does need an admin shell.
 | `/srv/appdata/bok/review.key` | **Not in git.** Only `BOKFOERING_REVIEW_KEY`'s value, on one line, `mode 600`, for a reviewing agent (see "The review key" below). `deploy.sh` writes it from `bok.env` when the variable is set and removes it when it is not. |
 | `/srv/appdata/bok/backups/` | Database copies `deploy.sh` takes before starting new code. The five newest are kept. |
 | `/srv/appdata/bok/dropzone` | The folder intake. `deploy.sh` creates it and its folders — see "Folder intake" below. |
+| `/srv/appdata/bok/model-eval` | The model evaluation's snapshots (`docs/modellutvardering.md`), mounted at `/app/model-eval`. Inställningar → Modell shows the results and starts runs; `deploy.sh` creates it, mode 700. Holds copies of the books. |
 
 ## One-time setup (admin / `rsw` shell)
 
