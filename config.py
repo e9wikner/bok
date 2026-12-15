@@ -19,6 +19,15 @@ DEFAULT_JWT_SECRET = "dev-jwt-secret-change-in-production"
 LLM_FALLBACK_MODEL = "opencode-go/deepseek-v4.1-flash"
 
 
+def legacy_llm_default_model() -> str:
+    """`LLM_DEFAULT_MODEL`, which chose the model before migration 061.
+
+    Read only to carry it over once, on the first start with no choice stored
+    (`services/llm_selection.py::adopt_legacy_model`). Read when called, not
+    at import, like the environment it reports on."""
+    return os.getenv("LLM_DEFAULT_MODEL", "").strip()
+
+
 class Settings(BaseSettings):
     """Application settings."""
 

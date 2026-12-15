@@ -194,11 +194,15 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
   (`services/llm_selection.py`, migration 061, append-only; the API key gets
   `403 human_only`). The provider is the model id's prefix (OpenCode Zen or
   Go). The newest row wins, with `config.LLM_FALLBACK_MODEL` only as the
-  fallback until a human has chosen. It is the one model for the pass and
-  every thread: a thread has no model of its own (migration 062 dropped
-  `threads.model`), and runs keep their own `agent_runs.model`. Read the model through
-  `current_model()`, never the constant (a stored model
-  that has left the price table falls back to it). API keys
+  fallback until a human has chosen. The old `LLM_DEFAULT_MODEL` is read
+  once: the first start with no row carries a priced value over as the
+  choice (`adopt_legacy_model`, audit-logged); after that it is ignored with
+  a warning. It is the one model for the pass and every thread: a thread has
+  no model of its own, and runs keep their own `agent_runs.model`.
+  `threads.model` is still written (the fallback) but never read, because
+  the previous release needs it after a code rollback; drop it in a later
+  release. Read the model through `current_model()`, never the constant (a
+  stored model that has left the price table falls back to it). API keys
   (`LLM_API_KEY`, `LLM_GO_API_KEY`) are secrets, not settings, and stay in the
   environment.
 - **A review is started with a temporary key that a human copies.** The

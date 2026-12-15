@@ -1,6 +1,7 @@
 """The model is chosen by a human in the frontend, not by an environment
 variable (migration 061, `services/llm_selection.py`)."""
 
+import logging
 import sqlite3
 
 import pytest
@@ -10,7 +11,7 @@ from config import LLM_FALLBACK_MODEL, settings
 from db.database import db
 from repositories.llm_selection_repo import LlmModelSettingsRepository
 from services.auth import AuthService
-from services.llm_selection import current_model
+from services.llm_selection import adopt_legacy_model, current_model
 
 
 @pytest.fixture
@@ -131,12 +132,106 @@ def test_the_table_is_append_only(client, human_headers):
 
 def test_the_environment_does_not_choose_the_model(client, monkeypatch):
     """`LLM_DEFAULT_MODEL` was removed: pydantic-settings fills any field
-    from the environment, so the fallback is not a `Settings` field."""
+    from the environment, so the fallback is not a `Settings` field. Only the
+    one carry-over at startup reads the variable (`adopt_legacy_model`)."""
     from config import Settings
 
     monkeypatch.setenv("LLM_DEFAULT_MODEL", "opencode/claude-opus-5")
     assert "llm_default_model" not in Settings.model_fields
     assert current_model() == LLM_FALLBACK_MODEL
+
+
+def test_the_old_variable_is_carried_over_once(client, monkeypatch, caplog):
+    """An upgrade keeps the model `LLM_DEFAULT_MODEL` chose: with no choice
+    stored it becomes the choice, audit-logged, and is not read again."""
+    monkeypatch.setenv("LLM_DEFAULT_MODEL", "opencode/claude-sonnet-5")
+
+    with caplog.at_level(logging.WARNING, logger="services.llm_selection"):
+        assert adopt_legacy_model() == "opencode/claude-sonnet-5"
+    assert "carried over" in caplog.text
+    assert current_model() == "opencode/claude-sonnet-5"
+    assert LlmModelSettingsRepository.current()["set_by"] == "LLM_DEFAULT_MODEL"
+    actors = [
+        row["actor"]
+        for row in db.execute(
+            "SELECT actor FROM audit_log WHERE entity_type = 'llm_model'"
+        )
+    ]
+    assert actors == ["system"]
+
+    assert adopt_legacy_model() is None
+    assert db.execute("SELECT COUNT(*) FROM llm_model_settings").fetchone()[0] == 1
+
+
+def test_a_human_choice_is_not_replaced_by_the_old_variable(
+    client, human_headers, monkeypatch, caplog
+):
+    client.put(
+        "/api/v1/agent/model",
+        json={"model": "opencode-go/glm-5.3"},
+        headers=human_headers,
+    )
+    monkeypatch.setenv("LLM_DEFAULT_MODEL", "opencode/claude-sonnet-5")
+
+    with caplog.at_level(logging.WARNING, logger="services.llm_selection"):
+        assert adopt_legacy_model() is None
+    assert "no longer read" in caplog.text
+    assert current_model() == "opencode-go/glm-5.3"
+
+
+def test_an_old_variable_without_a_price_row_is_not_carried_over(
+    client, monkeypatch, caplog
+):
+    monkeypatch.setenv("LLM_DEFAULT_MODEL", "opencode/ingen-prisrad")
+
+    with caplog.at_level(logging.WARNING, logger="services.llm_selection"):
+        assert adopt_legacy_model() is None
+    assert "opencode/ingen-prisrad" in caplog.text
+    assert LlmModelSettingsRepository.current() is None
+    assert current_model() == LLM_FALLBACK_MODEL
+
+
+def test_without_the_old_variable_nothing_is_written(client, monkeypatch):
+    monkeypatch.delenv("LLM_DEFAULT_MODEL", raising=False)
+
+    assert adopt_legacy_model() is None
+    assert LlmModelSettingsRepository.current() is None
+
+
+def test_the_server_carries_it_over_at_startup(test_db, monkeypatch):
+    """The carry-over runs in the app's lifespan, before the agent runtime
+    starts, so the first pass after an upgrade runs on the old model."""
+    from api.main import app
+    from services import agent_runtime, dropzone, payroll_auto
+
+    for module, name in (
+        (dropzone, "start_background_scanner"),
+        (dropzone, "stop_background_scanner"),
+        (agent_runtime, "start_agent_runtime"),
+        (agent_runtime, "stop_agent_runtime"),
+        (payroll_auto, "start_payroll_scheduler"),
+        (payroll_auto, "stop_payroll_scheduler"),
+    ):
+        monkeypatch.setattr(module, name, lambda: None)
+    monkeypatch.setenv("LLM_DEFAULT_MODEL", "opencode/claude-sonnet-5")
+
+    with TestClient(app):
+        assert current_model() == "opencode/claude-sonnet-5"
+
+
+def test_threads_keep_the_model_column_for_a_rollback(client, fiscal_year):
+    """The previous release inserts and reads `threads.model`, and a code
+    rollback runs it on this schema (deploy/hubbabubba/README.md). The column
+    stays, and a thread made now carries a model that release can price.
+    The release that drops the column drops this test with it."""
+    from repositories.thread_repo import ThreadRepository
+
+    thread = ThreadRepository.get_or_create("verifikationer", fiscal_year.id)
+
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(threads)")}
+    assert "model" in columns
+    row = db.execute("SELECT model FROM threads WHERE id = ?", (thread.id,)).fetchone()
+    assert row["model"] == LLM_FALLBACK_MODEL
 
 
 def test_the_newest_row_wins_even_with_an_earlier_timestamp(client):

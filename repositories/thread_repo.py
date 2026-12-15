@@ -15,6 +15,7 @@ import uuid
 from datetime import datetime
 from typing import Any, List, Optional
 
+from config import LLM_FALLBACK_MODEL
 from db.database import db
 from domain.models import Thread, ThreadPost
 
@@ -50,12 +51,18 @@ class ThreadRepository:
 
         thread_id = str(uuid.uuid4())
         now = datetime.now()
+        # `threads.model` is never read: a thread has no model of its own.
+        # It is still written because the previous release inserts and reads
+        # it, and a code rollback (deploy/hubbabubba/README.md) runs that
+        # release on this schema. The column is NOT NULL (migration 025), so
+        # it gets the fallback, which that release has a price row for. Drop
+        # the column in a later release, not in the one that stopped using it.
         db.execute(
             """
-            INSERT INTO threads (id, view_key, fiscal_year_id, created_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO threads (id, view_key, fiscal_year_id, model, created_at)
+            VALUES (?, ?, ?, ?, ?)
             """,
-            (thread_id, view_key, fiscal_year_id, now),
+            (thread_id, view_key, fiscal_year_id, LLM_FALLBACK_MODEL, now),
         )
         if _commit:
             db.commit()

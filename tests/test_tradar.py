@@ -188,16 +188,16 @@ class TestMigration025:
         service layer."""
         fy = _fiscal_year()
         db.execute(
-            "INSERT INTO threads (id, view_key, fiscal_year_id, created_at) "
-            "VALUES (?, 'bocker.verifikationer', ?, ?)",
+            "INSERT INTO threads (id, view_key, fiscal_year_id, model, created_at) "
+            "VALUES (?, 'bocker.verifikationer', ?, 'opencode/claude-opus-5', ?)",
             (str(uuid.uuid4()), fy.id, datetime.now()),
         )
         db.commit()
 
         with pytest.raises(sqlite3.IntegrityError):
             db.execute(
-                "INSERT INTO threads (id, view_key, fiscal_year_id, created_at) "
-                "VALUES (?, 'bocker.verifikationer', ?, ?)",
+                "INSERT INTO threads (id, view_key, fiscal_year_id, model, created_at) "
+                "VALUES (?, 'bocker.verifikationer', ?, 'opencode/claude-opus-5', ?)",
                 (str(uuid.uuid4()), fy.id, datetime.now()),
             )
             db.commit()
@@ -209,8 +209,8 @@ class TestMigration025:
 
         for fiscal_year in (first, second):
             db.execute(
-                "INSERT INTO threads (id, view_key, fiscal_year_id, created_at) "
-                "VALUES (?, 'bocker.balans', ?, ?)",
+                "INSERT INTO threads (id, view_key, fiscal_year_id, model, created_at) "
+                "VALUES (?, 'bocker.balans', ?, 'opencode/claude-opus-5', ?)",
                 (str(uuid.uuid4()), fiscal_year.id, datetime.now()),
             )
         db.commit()

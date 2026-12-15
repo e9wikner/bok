@@ -5,11 +5,13 @@
 --
 -- Append-only, like a payroll auto-booking choice (migration 054): each
 -- change is a new row, the current choice is the newest row, and no row
--- means the built-in fallback (`config.Settings.llm_default_model`). The
--- gateway (provider) is the model id's prefix, so one column holds both.
--- Only a logged-in human may write it (`PUT /api/v1/agent/model`); the API
--- key gets `403 human_only`. API keys stay in the environment: a secret is
--- not a setting.
+-- means the built-in fallback (`config.LLM_FALLBACK_MODEL`). The gateway
+-- (provider) is the model id's prefix, so one column holds both. Only a
+-- logged-in human may write it (`PUT /api/v1/agent/model`); the API key gets
+-- `403 human_only`. The one other row is the first start's carry-over of a
+-- priced `LLM_DEFAULT_MODEL`, made only while the table is empty
+-- (`services/llm_selection.py::adopt_legacy_model`). API keys stay in the
+-- environment: a secret is not a setting.
 
 BEGIN;
 
