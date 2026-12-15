@@ -382,7 +382,6 @@ class FiscalYearProposalService:
         return ThreadRepository.get_or_create(
             view_key=VOUCHERS_VIEW,
             fiscal_year_id=current.id,
-            model=settings.llm_default_model,
         )
 
     @staticmethod

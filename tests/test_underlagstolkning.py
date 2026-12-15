@@ -2195,7 +2195,6 @@ def test_35_from_the_thread_turn_thread_id_and_agent_run_id_are_set(
     thread = ThreadRepository.get_or_create(
         view_key="bocker.verifikationer",
         fiscal_year_id=fiscal_year_id,
-        model="opencode/claude-opus-5",
     )
     run = AgentRunRepository.create(
         trigger="thread", model="opencode/claude-opus-5", protocol="messages"
@@ -2937,7 +2936,6 @@ def test_u11_thread_turn_saves_its_run_id(period_id, purchase_accounts, intake_d
     thread = ThreadRepository.get_or_create(
         view_key="bocker.verifikationer",
         fiscal_year_id=fiscal_year_id,
-        model="opencode/claude-opus-5",
     )
     trigger = ThreadRepository.add_post(
         thread_id=thread.id,

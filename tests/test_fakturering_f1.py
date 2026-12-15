@@ -115,7 +115,6 @@ class Books:
         self.thread = ThreadRepository.get_or_create(
             view_key="betala.fakturering",
             fiscal_year_id=fiscal_year_id,
-            model="opencode/claude-opus-5",
         )
         self.trigger = self.say("Fakturera QRTECH för junikonsultationen")
 
@@ -389,7 +388,6 @@ def test_07_needs_a_thread_and_fakturering(books):
     other = ThreadRepository.get_or_create(
         view_key="bocker.verifikationer",
         fiscal_year_id=books.fiscal_year_id,
-        model="opencode/claude-opus-5",
     )
     trigger = ThreadRepository.add_post(
         thread_id=other.id, post_type="user_text", actor="stefan", body={"text": "x"}

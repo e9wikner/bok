@@ -59,7 +59,7 @@ def _event(run_id, month, kind, *, source_id=None, voucher_id=None):
 
 def _card(fiscal_year_id: str, source_id: str):
     thread = ThreadRepository.get_or_create(
-        view_key="bocker.verifikationer", fiscal_year_id=fiscal_year_id, model="t"
+        view_key="bocker.verifikationer", fiscal_year_id=fiscal_year_id
     )
     DecisionService().create(
         thread,

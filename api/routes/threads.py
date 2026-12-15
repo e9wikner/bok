@@ -21,8 +21,6 @@ from api.deps import get_current_actor
 from api.schemas import (
     ThreadMessageRequest,
     ThreadMessageResponse,
-    ThreadModelRequest,
-    ThreadModelResponse,
     ThreadPostResponse,
     ThreadResetResponse,
     ThreadResponse,
@@ -35,7 +33,6 @@ from repositories.period_repo import PeriodRepository
 from repositories.thread_repo import ThreadRepository
 from services.agent_documents import count_pdf_pages
 from services.intake import IntakeService
-from services.llm import UnknownModelError, get_model_info
 from services.thread_service import ThreadService
 from services.thread_stream import (
     EVENT_MESSAGE_COMPLETED,
@@ -181,7 +178,6 @@ async def get_thread(
         view_key=view_key,
         thread_id=thread.id,
         fiscal_year_id=thread.fiscal_year_id,
-        model=thread.model,
         posts=[_post_response(post) for post in posts],
         cursor=ThreadRepository.last_seq(thread.id),
         archive_fiscal_year_ids=archive,
@@ -231,7 +227,6 @@ async def post_message(
     thread = ThreadRepository.get_or_create(
         view_key=view_key,
         fiscal_year_id=fiscal_year_id,
-        model=settings.llm_default_model,
     )
 
     # D8: without text, no `user_text` post -- only
@@ -460,98 +455,6 @@ async def stream_thread(
             "X-Accel-Buffering": "no",
         },
     )
-
-
-def _model_capabilities(thread: Thread) -> ThreadModelResponse:
-    """What this thread's model can and cannot do (§12.4).
-
-    Read off the adapter's own `LLMCapabilities` rather than restated here,
-    so a capability cannot drift between what the adapter does and what the
-    interface promises. The limitations are spelled out in Swedish because
-    they are shown to a person, not consumed by a switch statement.
-    """
-    info = get_model_info(thread.model)
-    # The adapter imports are deferred, and each one is bound to its own
-    # name: `services/llm/` is the only package allowed to import
-    # `anthropic`/`openai`, so importing at module
-    # level here would drag both SDKs into every request that touches a
-    # thread.
-    if info.protocol == "messages":
-        from services.llm.messages import MessagesClient
-
-        capabilities = MessagesClient.capabilities
-    else:
-        from services.llm.chat import ChatClient
-
-        capabilities = ChatClient.capabilities
-
-    limitations: list[str] = []
-    if not capabilities.pdf_document_blocks:
-        limitations.append(
-            "Kan inte läsa PDF-underlag direkt — bara underlag med ett "
-            "textlager. Den avstår hellre än gissar."
-        )
-    if not capabilities.cache_breakpoint:
-        limitations.append(
-            "Ingen cache-ekonomi: varje tur betalar för hela systemprompten."
-        )
-    if not capabilities.streaming:
-        limitations.append("Strömmar inte — svaret kommer i ett stycke.")
-
-    return ThreadModelResponse(
-        thread_id=thread.id,
-        view_key=thread.view_key,
-        model=thread.model,
-        protocol=info.protocol,
-        reads_pdf_documents=capabilities.pdf_document_blocks,
-        has_cache_economy=capabilities.cache_breakpoint,
-        streams=capabilities.streaming,
-        limitations=limitations,
-    )
-
-
-@router.get("/{view_key}/model", response_model=ThreadModelResponse)
-async def get_thread_model(
-    view_key: str,
-    fiscal_year_id: Optional[str] = _fiscal_year_query(),
-    actor: str = Depends(get_current_actor),
-):
-    """This thread's model, and what it can and cannot do (§12.4)."""
-    thread = _require_thread(_validate_view_key(view_key), fiscal_year_id)
-    return _model_capabilities(thread)
-
-
-@router.put("/{view_key}/model", response_model=ThreadModelResponse)
-async def set_thread_model(
-    view_key: str,
-    request: ThreadModelRequest,
-    fiscal_year_id: Optional[str] = _fiscal_year_query(),
-    actor: str = Depends(get_current_actor),
-):
-    """Change which model this thread talks to (§12.4).
-
-    Takes effect from the next turn; the turns already run keep their own
-    `agent_runs.model`, which is exactly what makes the switch visible
-    afterwards. A model with no price row is refused here rather than at the
-    first turn: "En modell utan prisrad är ett fel,
-    inte ett standardvärde", and the honest moment to say so is when it is
-    chosen.
-    """
-    thread = _require_thread(_validate_view_key(view_key), fiscal_year_id)
-    try:
-        get_model_info(request.model)
-    except UnknownModelError as exc:
-        raise HTTPException(
-            status_code=http_status.HTTP_400_BAD_REQUEST,
-            detail={
-                "error": str(exc),
-                "code": "unknown_model",
-                "details": "A model without a price row cannot be budgeted.",
-            },
-        )
-    updated = ThreadRepository.set_model(thread.id, request.model)
-    assert updated is not None  # the row was just read
-    return _model_capabilities(updated)
 
 
 def _require_thread(view_key: str, fiscal_year_id: Optional[str] = None) -> Thread:

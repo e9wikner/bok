@@ -36,6 +36,7 @@ import { KONTOPLAN_NYCKEL, kontoplanApi, kontoplanStatus } from "@/lib/skal/kont
 import { ARTIKLAR_NYCKEL, KUNDER_NYCKEL, kunderApi, kunderStatus } from "@/lib/skal/kunder";
 import { REVISIONSLOGG_NYCKEL, revisionsloggApi, revisionsloggStatus } from "@/lib/skal/revisionslogg";
 import { AGENTKOSTNAD_NYCKEL, agentkostnadApi, agentkostnadStatus } from "@/lib/skal/agentkostnad";
+import { MODELL_NYCKEL, modellApi, modellStatus } from "@/lib/skal/modell";
 import { sokVy } from "@/lib/skal/sok";
 import { FEL_VY, INGET_AR_VY, LADDAR_VY, type VyData } from "@/lib/skal/vydata";
 import type { Sidnyckel, Vynyckel } from "@/lib/skal/vyer";
@@ -218,6 +219,12 @@ export function useVyer(
     queryFn: agentkostnadApi.manader,
     enabled: installningar,
     staleTime: 60 * 1000,
+  });
+  const modell = useQuery({
+    queryKey: MODELL_NYCKEL,
+    queryFn: modellApi.hamta,
+    enabled: installningar,
+    staleTime: 30 * 1000,
   });
   const saknar = useQuery({
     queryKey: [...VOUCHERS_NYCKEL, "skal", id, "saknar"],
@@ -434,6 +441,7 @@ export function useVyer(
     "installningar.kontoplan": statusrad(kontoplanStatus(kontoplan.data, kontoplan.isError)),
     "installningar.revisionslogg": statusrad(revisionsloggStatus(senasteLogg.data, senasteLogg.isError)),
     "installningar.agent": statusrad(agentkostnadStatus(agentkostnad.data, agentkostnad.isError)),
+    "installningar.modell": statusrad(modellStatus(modell.data, modell.isError)),
     "installningar.foretaget": statusrad(foretagetStatus(foretaget.data, foretaget.isError)),
     "installningar.inloggning": statusrad(passkeyStatus(passkeys.data, passkeys.isError)),
     "installningar.kunder": statusrad(kunderStatus(kunder.data, artiklar.data, kunder.isError || artiklar.isError)),

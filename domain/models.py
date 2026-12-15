@@ -433,15 +433,14 @@ class Thread:
     One thread per `(view_key, fiscal_year_id)` (decision §12.3), pinned by a
     unique constraint in migration 025 rather than by convention here.
 
-    `model` is where the human's model choice is stored; a run takes it as an
-    argument and `agent_runs.model`/`.protocol` per run is what makes a change
-    mid-thread visible afterwards (§12.4).
+    A thread has no model of its own: every turn runs on the one global
+    choice (`services/llm_selection.py`), and `agent_runs.model` per run is
+    what makes a change mid-thread visible afterwards (§12.4).
     """
 
     id: str
     view_key: str
     fiscal_year_id: str
-    model: str
     created_at: datetime = field(default_factory=datetime.now)
     #: The conversation's reset boundary (migration 034): the highest `seq`
     #: in the thread when the human last reset it. Only posts after it go

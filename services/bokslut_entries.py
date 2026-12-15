@@ -33,7 +33,6 @@ import logging
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from config import settings
 from domain.models import BokslutEntry, Decision, Thread, Voucher
 from domain.types import ThreadViewKey
 from domain.validation import ValidationError
@@ -569,7 +568,6 @@ class BokslutEntryService:
         return ThreadRepository.get_or_create(
             view_key=ThreadViewKey.BOKSLUT_RAPPORTER.value,
             fiscal_year_id=fy.id,
-            model=settings.llm_default_model,
         )
 
     @staticmethod

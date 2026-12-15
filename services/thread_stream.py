@@ -359,7 +359,11 @@ class ThreadTurnRunner:
             # routing and prompt cache (`services.llm.gateway_headers`).
             return build_llm_client(model, session_id=f"bok-thread-{thread.id}")
 
-        model = thread.model
+        from services.llm_selection import current_model
+
+        # One model for every thread: the human's global choice, read per
+        # turn so a new choice applies from the next turn.
+        model = current_model()
 
         try:
             protocol = get_model_info(model).protocol

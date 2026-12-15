@@ -9,12 +9,13 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from api.deps import get_current_actor, get_idempotency_key
+from api.deps import get_current_actor, get_human_actor, get_idempotency_key
 from api.schemas import (
     AgentCurrentRunResponse,
     AgentLastRunResponse,
     AgentStatsResponse,
     AgentStatusResponse,
+    LlmModelRequest,
     VoucherRowRequest,
 )
 from config import settings
@@ -445,6 +446,41 @@ async def get_agent_stats(
     from services.agent_stats import monthly_stats
 
     return AgentStatsResponse(months=monthly_stats())
+
+
+@router.get("/model", response_model=dict)
+async def get_agent_model(
+    actor: str = Depends(get_current_actor),
+):
+    """The model the agent runs on, who chose it, and every model that can be
+    chosen with its provider and price. Never a key, only whether the
+    provider's key is set."""
+    from services.llm_selection import LlmSelectionService
+
+    return LlmSelectionService().status()
+
+
+@router.put("/model", response_model=dict)
+async def set_agent_model(
+    request: LlmModelRequest,
+    actor: str = Depends(get_human_actor),
+):
+    """Choose the model (migration 061). Logged-in users only (JWT); the API
+    key gets `403 human_only`. A model with no price row is refused."""
+    from services.llm import UnknownModelError
+    from services.llm_selection import LlmSelectionService
+
+    try:
+        return LlmSelectionService().set_model(request.model, actor)
+    except UnknownModelError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": str(exc),
+                "code": "unknown_model",
+                "details": "A model without a price row cannot be budgeted.",
+            },
+        )
 
 
 @router.post("/test/ping", response_model=dict)

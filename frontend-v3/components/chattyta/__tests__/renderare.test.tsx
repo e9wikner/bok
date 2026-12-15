@@ -74,7 +74,6 @@ const tomTradSvar = (over: Partial<TradSvar> = {}): TradSvar => ({
   view_key: "bocker.balans",
   thread_id: null,
   fiscal_year_id: "fy-2026",
-  model: null,
   posts: [],
   cursor: 0,
   archive_fiscal_year_ids: [],

@@ -659,7 +659,6 @@ class ThreadResponse(BaseModel):
     view_key: str
     thread_id: Optional[str] = None
     fiscal_year_id: Optional[str] = None
-    model: Optional[str] = None
     posts: List[ThreadPostResponse] = Field(default_factory=list)
     cursor: int = 0
     archive_fiscal_year_ids: List[str] = Field(default_factory=list)
@@ -680,33 +679,10 @@ class ThreadResetResponse(BaseModel):
     context_reset_at: DateTimeType
 
 
-class ThreadModelRequest(BaseModel):
-    """`PUT /api/v1/threads/{view_key}/model` — the human's model choice.
-
-    Decision §12.4: `threads.model` is where the choice is stored, and
-    `agent_runs.model`/`.protocol` per run is what makes a switch mid-thread
-    visible afterwards, without a new table.
-    """
+class LlmModelRequest(BaseModel):
+    """`PUT /api/v1/agent/model` — the model the agent runs on."""
 
     model: str = Field(..., min_length=1)
-
-
-class ThreadModelResponse(BaseModel):
-    """What a thread's model can and cannot do (§12.4).
-
-    The protocol differences travel up and are **shown**: a thread on a Chat
-    Completions model cannot read a PDF underlag directly and has no cache
-    economy. "Det är en produktsanning, inte en detalj att dölja."
-    """
-
-    thread_id: str
-    view_key: str
-    model: str
-    protocol: str
-    reads_pdf_documents: bool
-    has_cache_economy: bool
-    streams: bool
-    limitations: List[str] = Field(default_factory=list)
 
 
 class ThreadMessageRequest(BaseModel):

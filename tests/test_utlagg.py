@@ -405,7 +405,7 @@ def test_a_reimbursement_payout_is_not_a_hit(books):
 def test_a_proposal_carries_the_comment_to_the_card_and_the_draft(books):
     year, _ = books
     thread = ThreadRepository.get_or_create(
-        view_key=VOUCHERS_VIEW, fiscal_year_id=year.id, model="test-model"
+        view_key=VOUCHERS_VIEW, fiscal_year_id=year.id
     )
     result = _tool(
         "foresla_verifikation",

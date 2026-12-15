@@ -34,7 +34,7 @@ def client(test_db):
 def thread(test_db):
     year = FiscalYearService().create(date(2026, 1, 1), date(2026, 12, 31), actor="t")
     return ThreadRepository.get_or_create(
-        view_key="bocker.verifikationer", fiscal_year_id=year.id, model="test-model"
+        view_key="bocker.verifikationer", fiscal_year_id=year.id
     )
 
 

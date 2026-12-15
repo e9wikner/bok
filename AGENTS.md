@@ -189,6 +189,22 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
   agent proposes them as a decision card (`foresla_bolagsinformation`,
   `services/company_info_proposal.py`, migration 042); `PUT /company-info`
   gets `403 human_only` with the API key. `GET` stays readable with the key.
+- **The model and provider are chosen by a human in the frontend, not in the
+  environment.** Inställningar → Modell calls `PUT /api/v1/agent/model`
+  (`services/llm_selection.py`, migration 061, append-only; the API key gets
+  `403 human_only`). The provider is the model id's prefix (OpenCode Zen or
+  Go). The newest row wins, with `config.LLM_FALLBACK_MODEL` only as the
+  fallback until a human has chosen. The old `LLM_DEFAULT_MODEL` is read
+  once: the first start with no row carries a priced value over as the
+  choice (`adopt_legacy_model`, audit-logged); after that it is ignored with
+  a warning. It is the one model for the pass and every thread: a thread has
+  no model of its own, and runs keep their own `agent_runs.model`.
+  `threads.model` is still written (the fallback) but never read, because
+  the previous release needs it after a code rollback; drop it in a later
+  release. Read the model through `current_model()`, never the constant (a
+  stored model that has left the price table falls back to it). API keys
+  (`LLM_API_KEY`, `LLM_GO_API_KEY`) are secrets, not settings, and stay in the
+  environment.
 - **A review is started with a temporary key that a human copies.** The
   Granskning view's "Kopiera uppdrag till agent" calls
   `POST /api/v1/review/tokens` (`human_only`). That returns a prompt holding a

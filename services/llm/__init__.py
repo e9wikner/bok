@@ -243,7 +243,7 @@ class ModelInfo:
     #: The id the gateway expects in the request's `model` field: the stored
     #: id without its prefix. Both gateways document the bare id; the
     #: `opencode/` / `opencode-go/` prefix is OpenCode's config convention,
-    #: and it is what `threads.model` / `agent_runs.model` keep, so a run
+    #: and it is what `agent_runs.model` keep, so a run
     #: still says afterwards which gateway it went to.
     api_model: str
 
@@ -493,3 +493,8 @@ def get_model_info(model: str) -> ModelInfo:
         provider=provider,
         api_model=api_model_id(model),
     )
+
+
+def list_models() -> list[ModelInfo]:
+    """Every registered model, in table order -- what a human may choose from."""
+    return [get_model_info(model) for model in _MODELS]

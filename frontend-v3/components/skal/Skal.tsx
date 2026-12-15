@@ -17,6 +17,7 @@ import { KunderVy } from "@/components/skal/KunderVy";
 import { LonebeskedLista } from "@/components/skal/LonebeskedVy";
 import { RevisionsloggVy } from "@/components/skal/RevisionsloggVy";
 import { AgentKostnadVy } from "@/components/skal/AgentKostnadVy";
+import { ModellVy } from "@/components/skal/ModellVy";
 import { SruVy } from "@/components/skal/SruVy";
 import { DetaljLager } from "@/components/skal/Detalj";
 import { DetaljProvider, useDetaljHistorik } from "@/components/skal/DetaljKontext";
@@ -299,6 +300,8 @@ export function Skal() {
             <RevisionsloggVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.agent" ? (
             <AgentKostnadVy titel={vy.titel} variant={variant} />
+          ) : vy.key === "installningar.modell" ? (
+            <ModellVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.kunder" ? (
             <KunderVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.inloggning" ? (

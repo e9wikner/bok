@@ -49,7 +49,7 @@ def years():
 
 def _thread(fiscal_year_id: str, view_key: str = VIEW):
     return ThreadRepository.get_or_create(
-        view_key=view_key, fiscal_year_id=fiscal_year_id, model="test"
+        view_key=view_key, fiscal_year_id=fiscal_year_id
     )
 
 

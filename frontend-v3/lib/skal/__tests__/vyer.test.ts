@@ -30,8 +30,8 @@ describe("kartan (testfall 1)", () => {
     expect(SIDOR.map((s) => s.key)).toEqual(["bocker", "betala", "bokslut", "installningar"]);
   });
 
-  it("fördelar vyerna 4 / 2 / 6 / 9: register och regler står under Inställningar, inte bland arbetet", () => {
-    expect(SIDOR.map((s) => s.vyer.length)).toEqual([4, 2, 6, 9]);
+  it("fördelar vyerna 4 / 2 / 6 / 10: register och regler står under Inställningar, inte bland arbetet", () => {
+    expect(SIDOR.map((s) => s.vyer.length)).toEqual([4, 2, 6, 10]);
   });
 
   it("bär sidtitlarna", () => {

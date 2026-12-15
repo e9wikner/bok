@@ -104,7 +104,7 @@ def year(test_db):
 @pytest.fixture
 def thread(year):
     return ThreadRepository.get_or_create(
-        view_key="bokslut.rapporter", fiscal_year_id=year, model="test-model"
+        view_key="bokslut.rapporter", fiscal_year_id=year
     )
 
 
@@ -280,7 +280,7 @@ def test_a_running_year_is_refused(test_db):
         date(today.year, 1, 1), date(today.year, 12, 31), actor="t"
     )
     thread = ThreadRepository.get_or_create(
-        view_key="bokslut.rapporter", fiscal_year_id=fy.id, model="test-model"
+        view_key="bokslut.rapporter", fiscal_year_id=fy.id
     )
     with pytest.raises(ValidationError) as exc:
         _tool("foresla_bokslutsposter", thread, fiscal_year_id=fy.id)
@@ -295,7 +295,7 @@ def test_the_disposition_waits_for_the_stamma_then_follows_it(client, human, tes
     fy = FiscalYearService().create(date(2026, 1, 1), date(2026, 12, 31), actor="t")
     db.commit()
     thread = ThreadRepository.get_or_create(
-        view_key="bokslut.rapporter", fiscal_year_id=fy.id, model="test-model"
+        view_key="bokslut.rapporter", fiscal_year_id=fy.id
     )
 
     waiting = _tool("foresla_bokslutsposter", thread, fiscal_year_id=fy.id)
@@ -368,7 +368,7 @@ def test_a_year_with_its_result_booked_gets_no_fund_or_tax(test_db, sie):
 
     fy = _import(sie)
     thread = ThreadRepository.get_or_create(
-        view_key="bokslut.rapporter", fiscal_year_id=fy, model="test-model"
+        view_key="bokslut.rapporter", fiscal_year_id=fy
     )
     assert BokslutEntryService().remaining(fy) == ([], [])
     result = _tool("foresla_bokslutsposter", thread, fiscal_year_id=fy)
@@ -499,7 +499,7 @@ def test_the_disposition_waits_for_the_dividend_too(test_db):
     fy = FiscalYearService().create(date(2026, 1, 1), date(2026, 12, 31), actor="t")
     db.commit()
     thread = ThreadRepository.get_or_create(
-        view_key="bokslut.rapporter", fiscal_year_id=fy.id, model="test-model"
+        view_key="bokslut.rapporter", fiscal_year_id=fy.id
     )
     BokslutInputsService().set_values(
         prev, {"ar.stamma_datum": "2026-05-15"}, actor="stefan"
