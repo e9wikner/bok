@@ -28,9 +28,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from config import settings
-from domain.types import AuditAction
-from repositories.audit_repo import AuditRepository
+# No module-level import of config (or anything that imports it): the
+# script's workers import the scoring from here before they point
+# DATABASE_URL at their scratch copy, and `settings` is read once, at import.
+# Imported at module level, it would hold the live database's path, and a
+# worker would run the model against the live books.
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "model_eval.py"
@@ -183,6 +185,8 @@ def summarize(snap: Path) -> Dict[str, Any]:
 
 
 def _root() -> Path:
+    from config import settings
+
     return Path(settings.model_eval_dir)
 
 
@@ -288,6 +292,7 @@ def start_run(
     """Start `model_eval.py run` for `models` on `snapshot` (the newest if
     None). Raises `ModelEvalError` if it cannot start."""
     global _run
+    from config import settings
     from services.llm import UnknownModelError, current_catalog, get_model_info
     from services.llm_catalog import catalog_to_json
 
@@ -382,6 +387,9 @@ def start_run(
             "log": str(log),
             "pending": pending,
         }
+    from domain.types import AuditAction
+    from repositories.audit_repo import AuditRepository
+
     AuditRepository.log(
         "model_eval_run",
         run_id,

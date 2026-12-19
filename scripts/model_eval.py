@@ -55,8 +55,9 @@ REPO = Path(__file__).resolve().parent.parent
 # Run as `python scripts/model_eval.py`: the repo is not on the path yet.
 sys.path.insert(0, str(REPO))
 
-# Scoring is shared with the Modell view, so both count the same way. It
-# imports only config and the audit repository: no database is opened here.
+# Scoring is shared with the Modell view, so both count the same way. That
+# module must not import config at import time: a worker sets DATABASE_URL to
+# its scratch copy only later, and `settings` is read once (see cmd_worker).
 from services.model_eval import result_path as _result_path  # noqa: E402
 from services.model_eval import score as _score  # noqa: E402
 from services.model_eval import summarize  # noqa: E402
@@ -392,6 +393,24 @@ def _load_env(path: Path) -> None:
             os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 
+def _check_scratch_settings(db_path: Path, snap: Path) -> None:
+    """Refuse to run unless the app's settings point at the scratch copy.
+    `settings` is built when config is first imported; if anything imported
+    it before the worker set the environment, it holds the live database
+    (in the API container, /app/data/bokfoering.db) and the model would
+    book into the live books."""
+    from config import settings
+
+    if settings.database_url != f"sqlite:///{db_path}" or Path(settings.intake_dir) != (
+        snap / "intake"
+    ):
+        raise RuntimeError(
+            "config was imported before the worker pointed it at the scratch "
+            f"copy (database_url={settings.database_url!r}, "
+            f"intake_dir={settings.intake_dir!r}); refusing to run"
+        )
+
+
 def cmd_worker(args: argparse.Namespace) -> None:
     snap = args.root / args.snapshot
     meta = json.loads((snap / "meta.json").read_text())
@@ -418,6 +437,8 @@ def cmd_worker(args: argparse.Namespace) -> None:
         from services.intake import IntakeService
         from services.llm import get_model_info, set_catalog
         from services.llm_catalog import catalog_from_json
+
+        _check_scratch_settings(db_path, snap)
 
         if args.catalog_json:
             set_catalog(catalog_from_json(json.loads(args.catalog_json.read_text())))

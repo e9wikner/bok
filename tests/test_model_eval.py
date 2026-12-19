@@ -79,3 +79,30 @@ def test_amount_tolerance_for_a_receipt_in_foreign_currency():
     assert model_eval._score({**expected, "amount_tolerance": 0}, near) == (
         "right_accounts_wrong_amounts"
     )
+
+
+def test_loading_the_script_does_not_import_config():
+    """A worker points DATABASE_URL at its scratch copy after the script is
+    loaded, and `settings` is read once, at import. Had loading the script
+    imported config, the worker would run the model on the live books."""
+    import subprocess
+    import sys
+
+    script = Path(__file__).resolve().parent.parent / "scripts" / "model_eval.py"
+    code = (
+        "import importlib.util, sys\n"
+        f"spec = importlib.util.spec_from_file_location('m', {str(script)!r})\n"
+        "spec.loader.exec_module(importlib.util.module_from_spec(spec))\n"
+        "print('config' in sys.modules)\n"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert out.stdout.strip() == "False"
+
+
+def test_worker_refuses_settings_that_do_not_point_at_the_scratch_copy(tmp_path):
+    import pytest
+
+    with pytest.raises(RuntimeError, match="refusing to run"):
+        model_eval._check_scratch_settings(tmp_path / "bokfoering.db", tmp_path)
