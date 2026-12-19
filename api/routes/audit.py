@@ -10,7 +10,7 @@ router = APIRouter(prefix="/api/v1/audit", tags=["audit"])
 
 
 @router.get("/log")
-async def get_audit_log(
+def get_audit_log(
     entity_type: Optional[List[str]] = Query(
         None,
         description="Only these entity types (voucher, period, ...); repeat the parameter for several",
@@ -51,7 +51,7 @@ async def get_audit_log(
 
 
 @router.get("/entity/{entity_type}/{entity_id}")
-async def get_entity_audit_history(
+def get_entity_audit_history(
     entity_type: str,
     entity_id: str,
 ):

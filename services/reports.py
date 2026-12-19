@@ -41,13 +41,13 @@ def filter_posted_vouchers(
     year: Optional[int] = None,
     month: Optional[int] = None,
 ):
-    vouchers, _ = VoucherRepository.list_all(status="posted")
     # A posted `IB`-series voucher predates migration 033: opening state,
-    # not a movement (services/opening_balance.py).
-    vouchers = [v for v in vouchers if v.series.value != "IB"]
-    if fiscal_year_id:
-        vouchers = [v for v in vouchers if v.fiscal_year_id == fiscal_year_id]
-    elif year:
+    # not a movement (services/opening_balance.py). The year is filtered in
+    # SQL, so a report reads its own year, not the whole ledger.
+    vouchers, _ = VoucherRepository.list_all(
+        status="posted", fiscal_year_id=fiscal_year_id or None, exclude_series=["IB"]
+    )
+    if not fiscal_year_id and year:
         vouchers = [v for v in vouchers if parse_voucher_date(v).year == year]
     if month:
         vouchers = [v for v in vouchers if parse_voucher_date(v).month == month]
@@ -157,10 +157,15 @@ class ReportService:
 
         All amounts in ören.
         """
-        vouchers, _ = VoucherRepository.list_all(status="posted")
         target_year = year
         fiscal_year = (
             PeriodRepository.get_fiscal_year(fiscal_year_id) if fiscal_year_id else None
+        )
+        # The year in SQL; the loop below still sorts out IB and the year.
+        vouchers, _ = VoucherRepository.list_all(
+            status="posted",
+            fiscal_year_id=fiscal_year.id if fiscal_year else None,
+            exclude_series=["IB"],
         )
         if as_of_date and not year:
             target_year = date_type.fromisoformat(as_of_date).year

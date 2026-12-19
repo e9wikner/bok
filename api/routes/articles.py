@@ -22,7 +22,7 @@ class CreateArticleRequest(BaseModel):
 
 
 @router.get("", response_model=dict)
-async def list_articles(
+def list_articles(
     active_only: bool = Query(True),
     search: Optional[str] = Query(None),
 ):
@@ -32,7 +32,7 @@ async def list_articles(
 
 
 @router.post("", response_model=dict, status_code=status.HTTP_201_CREATED)
-async def create_article(
+def create_article(
     request: CreateArticleRequest,
     actor: str = Depends(get_current_actor),
 ):

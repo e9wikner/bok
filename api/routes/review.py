@@ -35,7 +35,7 @@ def _http_error(exc: ReviewError) -> HTTPException:
 
 
 @public_router.get("/entrypoint", response_model=dict)
-async def get_review_entrypoint():
+def get_review_entrypoint():
     """Where a reviewing agent starts. Public: it holds no data."""
     return {
         "service": "bokfoering-api",
@@ -77,7 +77,7 @@ async def get_review_entrypoint():
 
 
 @router.get("/instructions", response_model=dict)
-async def get_review_instructions(
+def get_review_instructions(
     fiscal_year_id: Optional[str] = Query(
         None, description="The year to review; omitted, the latest"
     ),
@@ -100,7 +100,7 @@ async def get_review_instructions(
         422: {"description": "invalid_voucher_id, fiscal_year_not_found"},
     },
 )
-async def upload_review_report(
+def upload_review_report(
     body: ReviewReportIn,
     response: Response,
     uploaded_by: str = Depends(get_principal),
@@ -118,7 +118,7 @@ async def upload_review_report(
 
 
 @router.get("/reports", response_model=dict)
-async def list_review_reports(
+def list_review_reports(
     fiscal_year: Optional[FiscalYear] = Depends(get_fiscal_year_filter),
 ):
     """The reports, newest first, with findings per severity and whether
@@ -127,7 +127,7 @@ async def list_review_reports(
 
 
 @router.get("/reports/{report_id}", response_model=dict)
-async def get_review_report(report_id: str):
+def get_review_report(report_id: str):
     """A report with its summary, findings and the vouchers they name."""
     try:
         return ReviewService().get(report_id)
@@ -136,7 +136,7 @@ async def get_review_report(report_id: str):
 
 
 @router.get("/coverage", response_model=dict)
-async def get_review_coverage(
+def get_review_coverage(
     fiscal_year_id: Optional[str] = Query(None, description="Omitted, the latest"),
 ):
     """Per voucher a report examined or flagged: how many reports examined
@@ -172,9 +172,7 @@ def _token_error(exc: ReviewTokenError) -> HTTPException:
     status_code=status.HTTP_201_CREATED,
     responses={403: {"description": "human_only"}},
 )
-async def issue_review_token(
-    body: ReviewTokenIn, actor: str = Depends(get_human_actor)
-):
+def issue_review_token(body: ReviewTokenIn, actor: str = Depends(get_human_actor)):
     """A temporary review key and a prompt to paste into an agent. The key
     reads and uploads a review report, nothing else, and expires after
     `review_token_ttl_minutes`. It is returned once; only its hash is
@@ -190,13 +188,13 @@ async def issue_review_token(
 
 
 @router.get("/tokens", response_model=dict)
-async def list_review_tokens(actor: str = Depends(get_human_actor)):
+def list_review_tokens(actor: str = Depends(get_human_actor)):
     """The temporary review keys still in force. Never the keys themselves."""
     return {"tokens": ReviewTokenService.list_active()}
 
 
 @router.post("/tokens/{token_id}/revoke", response_model=dict)
-async def revoke_review_token(token_id: str, actor: str = Depends(get_human_actor)):
+def revoke_review_token(token_id: str, actor: str = Depends(get_human_actor)):
     """End a temporary review key before it expires. A replay is not an error."""
     try:
         return token_json(ReviewTokenService().revoke(token_id, revoked_by=actor))

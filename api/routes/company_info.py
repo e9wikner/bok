@@ -70,7 +70,7 @@ COMPANY_INFO_KEYS = [
 
 
 @router.get("", response_model=CompanyInfoResponse)
-async def get_company_info(
+def get_company_info(
     actor: str = Depends(get_current_actor),
     api_key: str = Depends(verify_api_key),
 ):
@@ -88,7 +88,7 @@ def _company_info() -> CompanyInfoResponse:
 
 
 @router.put("", response_model=CompanyInfoResponse)
-async def update_company_info(
+def update_company_info(
     payload: CompanyInfoUpdate,
     actor: str = Depends(get_human_actor),
 ):

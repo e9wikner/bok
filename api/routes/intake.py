@@ -143,7 +143,7 @@ async def upload_intake_source(
 
 
 @router.get("/workspace", response_model=dict)
-async def list_intake_workspace(
+def list_intake_workspace(
     status: str | None = None,
     kind: str | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
@@ -201,7 +201,7 @@ async def list_intake_workspace(
 
 
 @router.get("/dropzone/status", response_model=dict)
-async def get_dropzone_status(actor: str = Depends(get_current_actor)):
+def get_dropzone_status(actor: str = Depends(get_current_actor)):
     """Report whether folder pickup is running and what it can see.
 
     The characteristic failure of a folder-based intake is the scanner dying
@@ -213,7 +213,7 @@ async def get_dropzone_status(actor: str = Depends(get_current_actor)):
 
 
 @router.get("/dropzone", response_model=dict)
-async def get_dropzone_overview(actor: str = Depends(get_current_actor)):
+def get_dropzone_overview(actor: str = Depends(get_current_actor)):
     """The dropzone's folders and what lies in them, for the web view.
 
     Read off the dropzone directory itself: the folders a file can
@@ -275,7 +275,7 @@ async def drop_dropzone_files(
 
 
 @router.get("/workspace/{kind}/{item_id}", response_model=dict)
-async def get_intake_workspace_detail(
+def get_intake_workspace_detail(
     kind: str,
     item_id: str,
     actor: str = Depends(get_current_actor),
@@ -340,7 +340,7 @@ async def get_intake_workspace_detail(
 
 
 @router.get("/{source_id}/interpretation", response_model=dict)
-async def get_intake_interpretation(
+def get_intake_interpretation(
     source_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -360,7 +360,7 @@ async def get_intake_interpretation(
     response_model=dict,
     status_code=http_status.HTTP_201_CREATED,
 )
-async def create_intake_interpretation(
+def create_intake_interpretation(
     source_id: str,
     request: InterpretationRequest,  # type: ignore[valid-type]
     actor: str = Depends(get_current_actor),
@@ -388,7 +388,7 @@ async def create_intake_interpretation(
     response_model=dict,
     status_code=http_status.HTTP_201_CREATED,
 )
-async def link_intake_source(
+def link_intake_source(
     source_id: str,
     request: LinkRequest,
     response: Response,
@@ -419,7 +419,7 @@ async def link_intake_source(
 
 
 @router.post("/{source_id}/unlink", response_model=dict)
-async def unlink_intake_source(
+def unlink_intake_source(
     source_id: str,
     request: UnlinkRequest,
     caller: Caller = Depends(get_caller),
@@ -445,7 +445,7 @@ async def unlink_intake_source(
 
 
 @router.post("/{source_id}/reuse-approvals/{approval_id}/revoke", response_model=dict)
-async def revoke_reuse_approval(
+def revoke_reuse_approval(
     source_id: str,
     approval_id: str,
     request: RevokeReuseRequest,
@@ -479,7 +479,7 @@ async def revoke_reuse_approval(
 
 
 @router.get("/{source_id}", response_model=dict)
-async def get_intake_source(
+def get_intake_source(
     source_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -491,7 +491,7 @@ async def get_intake_source(
 
 
 @router.put("/{source_id}/agent-guidance", response_model=dict)
-async def update_intake_agent_guidance(
+def update_intake_agent_guidance(
     source_id: str,
     request: UpdateAgentGuidanceRequest,
     actor: str = Depends(get_current_actor),
@@ -517,7 +517,7 @@ class RetryRequest(BaseModel):
 
 
 @router.post("/{source_id}/retry", response_model=dict)
-async def retry_intake_source(
+def retry_intake_source(
     source_id: str,
     request: RetryRequest | None = None,
     actor: str = Depends(get_current_actor),
@@ -557,7 +557,7 @@ def _start_intake_pass() -> bool:
 
 
 @router.get("/{source_id}/file")
-async def get_intake_source_file(
+def get_intake_source_file(
     source_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -576,7 +576,7 @@ async def get_intake_source_file(
 
 
 @router.delete("/{source_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-async def delete_intake_source(
+def delete_intake_source(
     source_id: str,
     actor: str = Depends(get_current_actor),
 ):

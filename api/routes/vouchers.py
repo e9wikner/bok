@@ -55,7 +55,7 @@ router = APIRouter(prefix="/api/v1/vouchers", tags=["vouchers"])
 @router.get(
     "/{voucher_id}/correction-notes", response_model=list[CorrectionNoteResponse]
 )
-async def list_correction_notes(
+def list_correction_notes(
     voucher_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -72,7 +72,7 @@ async def list_correction_notes(
     response_model=CorrectionNoteResponse,
     status_code=http_status.HTTP_201_CREATED,
 )
-async def create_correction_note(
+def create_correction_note(
     voucher_id: str,
     request: CreateCorrectionNoteRequest,
     actor: str = Depends(get_current_actor),
@@ -90,7 +90,7 @@ async def create_correction_note(
 
 
 @router.post("/{voucher_id}/correction-draft", response_model=VoucherResponse)
-async def create_correction_draft(
+def create_correction_draft(
     voucher_id: str,
     request: CorrectionDraftRequest,
     actor: str = Depends(get_current_actor),
@@ -108,7 +108,7 @@ async def create_correction_draft(
 
 
 @router.post("/{voucher_id}/correction-notes/{note_id}/suggest", response_model=dict)
-async def suggest_correction_note(
+def suggest_correction_note(
     voucher_id: str,
     note_id: str,
     request: SuggestCorrectionNoteRequest,
@@ -134,7 +134,7 @@ async def suggest_correction_note(
     "/{voucher_id}/correction-notes/{note_id}/approve",
     response_model=VoucherResponse,
 )
-async def approve_correction_note(
+def approve_correction_note(
     voucher_id: str,
     note_id: str,
     request: ApproveCorrectionNoteRequest,
@@ -162,7 +162,7 @@ async def approve_correction_note(
     "/{voucher_id}/correction-notes/{note_id}/dismiss",
     response_model=CorrectionNoteResponse,
 )
-async def dismiss_correction_note(
+def dismiss_correction_note(
     voucher_id: str,
     note_id: str,
     request: DismissCorrectionNoteRequest,
@@ -185,7 +185,7 @@ async def dismiss_correction_note(
     "/{voucher_id}/correction-notes/{note_id}/reject",
     response_model=CorrectionNoteResponse,
 )
-async def reject_correction_note(
+def reject_correction_note(
     voucher_id: str,
     note_id: str,
     request: RejectCorrectionNoteRequest,
@@ -207,7 +207,7 @@ async def reject_correction_note(
 @router.post(
     "", response_model=VoucherResponse, status_code=http_status.HTTP_201_CREATED
 )
-async def create_voucher(
+def create_voucher(
     request: CreateVoucherRequest,
     ledger: LedgerService = Depends(get_ledger_service),
     actor: str = Depends(get_current_actor),
@@ -261,7 +261,7 @@ async def create_voucher(
 
 
 @router.get("/{voucher_id}/source-context", response_model=dict)
-async def get_voucher_source_context(
+def get_voucher_source_context(
     voucher_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -276,7 +276,7 @@ async def get_voucher_source_context(
 
 
 @router.get("/{voucher_id}", response_model=VoucherResponse)
-async def get_voucher(
+def get_voucher(
     voucher_id: str,
     ledger: LedgerService = Depends(get_ledger_service),
 ):
@@ -500,7 +500,7 @@ def _posting_http_error(
 
 
 @router.post("/{voucher_id}/correct", response_model=VoucherResponse)
-async def correct_voucher(
+def correct_voucher(
     voucher_id: str,
     request: CorrectVoucherRequest,
     ledger: LedgerService = Depends(get_ledger_service),
@@ -570,7 +570,7 @@ def _correct_and_record(
 
 
 @router.put("/{voucher_id}", response_model=VoucherResponse)
-async def update_voucher(
+def update_voucher(
     voucher_id: str,
     request: UpdateVoucherRequest,
     ledger: LedgerService = Depends(get_ledger_service),
@@ -596,7 +596,7 @@ async def update_voucher(
 
 
 @router.get("", response_model=dict)
-async def list_vouchers(
+def list_vouchers(
     period_id: str = Query(None, description="Filter by period ID (optional)"),
     fiscal_year_id: str = Query(
         None, description="Filter by fiscal year ID (optional)"
@@ -687,7 +687,7 @@ def _waiver_error(exc: UnderlagWaiverError) -> HTTPException:
 
 
 @router.post("/{voucher_id}/underlag-waiver", response_model=UnderlagWaiverResponse)
-async def waive_underlag(
+def waive_underlag(
     voucher_id: str,
     request: UnderlagWaiverRequest,
     actor: str = Depends(get_human_actor),
@@ -711,7 +711,7 @@ async def waive_underlag(
     "/{voucher_id}/underlag-waiver/revoke",
     response_model=Optional[UnderlagWaiverResponse],
 )
-async def revoke_underlag_waiver(
+def revoke_underlag_waiver(
     voucher_id: str,
     actor: str = Depends(get_human_actor),
 ):
@@ -726,7 +726,7 @@ async def revoke_underlag_waiver(
 
 
 @router.get("/{voucher_id}/audit", response_model=dict)
-async def get_voucher_audit(
+def get_voucher_audit(
     voucher_id: str,
     ledger: LedgerService = Depends(get_ledger_service),
 ):
@@ -776,7 +776,7 @@ def _correction_note_to_response(note) -> CorrectionNoteResponse:
 
 
 @router.post("/{voucher_id}/discard", status_code=http_status.HTTP_204_NO_CONTENT)
-async def discard_draft(voucher_id: str, actor: str = Depends(get_human_actor)):
+def discard_draft(voucher_id: str, actor: str = Depends(get_human_actor)):
     """`Kasta utkast`: a draft voucher is deleted -- it never took a number,
     so no gap is left. A thread's draft becomes `rejected` as with the card's
     `Kasta`. A logged-in human only; the API key gets `403 human_only`.

@@ -536,7 +536,7 @@ async def test_bank_input_upload_download_and_error_mapping_api(
     assert exc_info.value.status_code == 400
     assert exc_info.value.detail["code"] == "file_too_large"
 
-    download = await get_bank_input_file(response["id"], actor="api")
+    download = get_bank_input_file(response["id"], actor="api")
     assert download.status_code == 200
     assert Path(download.path).read_bytes() == content
 
@@ -549,7 +549,7 @@ async def test_bank_input_upload_download_and_error_mapping_api(
     db.commit()
 
     with pytest.raises(HTTPException) as exc_info:
-        await get_bank_input_file(response["id"], actor="api")
+        get_bank_input_file(response["id"], actor="api")
     assert exc_info.value.status_code == 403
 
 
@@ -568,7 +568,7 @@ async def test_bank_input_delete_api_removes_failed_but_rejects_processed(
     )
     stored_path = Path(failed.stored_path)
 
-    response = await delete_bank_input(failed.id, actor="api")
+    response = delete_bank_input(failed.id, actor="api")
 
     assert response is None
     assert BankInputRepository.get_bank_input(failed.id) is None
@@ -584,7 +584,7 @@ async def test_bank_input_delete_api_removes_failed_but_rejects_processed(
         actor="api",
     )
     with pytest.raises(HTTPException) as exc_info:
-        await delete_bank_input(processed["id"], actor="api")
+        delete_bank_input(processed["id"], actor="api")
     assert exc_info.value.status_code == 409
     assert exc_info.value.detail["code"] == "bank_input_processed"
 
@@ -651,7 +651,7 @@ async def test_agent_pending_queue_returns_voucher_sources_and_bank_inputs(
     )
     bank_input, transaction_ids = _processed_bank_input()
 
-    queue = await list_pending_intake_sources(actor="api")
+    queue = list_pending_intake_sources(actor="api")
 
     assert queue["correction_history_url"] == "/api/v1/accounting-corrections"
     voucher_item = next(item for item in queue["items"] if item["id"] == source.id)
@@ -682,7 +682,7 @@ async def test_agent_pending_queue_applies_combined_limit(
     )
     _processed_bank_input()
 
-    queue = await list_pending_intake_sources(limit=1, offset=0, actor="api")
+    queue = list_pending_intake_sources(limit=1, offset=0, actor="api")
 
     assert queue["limit"] == 1
     assert len(queue["items"]) == 1
@@ -726,23 +726,23 @@ async def test_intake_workspace_returns_voucher_sources_and_bank_inputs_with_fil
         actor="api",
     )
 
-    workspace = await list_intake_workspace(actor="api")
+    workspace = list_intake_workspace(actor="api")
     item_kinds = {item["id"]: item["kind"] for item in workspace["items"]}
     assert item_kinds[source.id] == "voucher_source"
     assert item_kinds[bank_input.id] == "bank_input"
     assert "stored_path" not in repr(workspace)
 
-    failed = await list_intake_workspace(status="failed", actor="api")
+    failed = list_intake_workspace(status="failed", actor="api")
     assert {item["id"] for item in failed["items"]} == {
         failed_source.id,
         failed_bank.id,
     }
     assert {item["status"] for item in failed["items"]} == {"failed"}
 
-    only_sources = await list_intake_workspace(kind="voucher_source", actor="api")
+    only_sources = list_intake_workspace(kind="voucher_source", actor="api")
     assert all(item["kind"] == "voucher_source" for item in only_sources["items"])
 
-    detail = await get_intake_workspace_detail("bank_input", bank_input.id, actor="api")
+    detail = get_intake_workspace_detail("bank_input", bank_input.id, actor="api")
     assert detail["kind"] == "bank_input"
     assert detail["transaction_ids"] == transaction_ids
     assert detail["transaction_count"] == 1
@@ -777,7 +777,7 @@ async def test_mixed_intake_workspace_paginates_without_skipping_bank_inputs(
 
     seen_ids = []
     for offset in range(0, 6, 2):
-        page = await list_intake_workspace(limit=2, offset=offset, actor="api")
+        page = list_intake_workspace(limit=2, offset=offset, actor="api")
         seen_ids.extend(item["id"] for item in page["items"])
 
     assert set(seen_ids) == set(source_ids + bank_ids)
@@ -791,7 +791,7 @@ async def test_agent_bank_driven_posting_links_input_and_transaction(
 ):
     bank_input, transaction_ids = _processed_bank_input()
 
-    response = await create_and_post_agent_voucher(
+    response = create_and_post_agent_voucher(
         _agent_sale_request(
             test_period.id,
             bank_input_ids=[bank_input.id],
@@ -818,7 +818,7 @@ async def test_agent_bank_driven_posting_links_input_and_transaction(
     assert tx.status == "booked"
     assert tx.matched_voucher_id == response["id"]
 
-    source_context = await get_voucher_source_context(
+    source_context = get_voucher_source_context(
         response["id"],
         actor="api",
     )
@@ -839,7 +839,7 @@ async def test_agent_bank_driven_posting_can_use_multiple_transactions(
         b"Datum;Belopp;Text\n2026-03-01;100,00;Kundbetalning\n2026-03-02;100,00;Kundbetalning 2"
     )
 
-    response = await create_and_post_agent_voucher(
+    response = create_and_post_agent_voucher(
         _agent_sale_request(
             test_period.id,
             amount=20000,
@@ -864,7 +864,7 @@ async def test_source_context_only_lists_transactions_linked_to_voucher(
         b"Datum;Belopp;Text\n2026-03-01;100,00;Kundbetalning\n2026-03-02;100,00;Kundbetalning 2"
     )
 
-    response = await create_and_post_agent_voucher(
+    response = create_and_post_agent_voucher(
         _agent_sale_request(
             test_period.id,
             amount=10000,
@@ -875,7 +875,7 @@ async def test_source_context_only_lists_transactions_linked_to_voucher(
         idempotency_key=None,
     )
 
-    source_context = await get_voucher_source_context(
+    source_context = get_voucher_source_context(
         response["id"],
         actor="api",
     )
@@ -895,7 +895,7 @@ async def test_agent_bank_driven_posting_deduplicates_transaction_ids(
     bank_input, transaction_ids = _processed_bank_input()
     duplicated_ids = [transaction_ids[0], transaction_ids[0]]
 
-    response = await create_and_post_agent_voucher(
+    response = create_and_post_agent_voucher(
         _agent_sale_request(
             test_period.id,
             bank_input_ids=[bank_input.id],
@@ -939,7 +939,7 @@ async def test_agent_posting_rolls_back_voucher_when_traceability_link_fails(
     _, before_count = VoucherRepository.list_all()
 
     with pytest.raises(HTTPException) as exc_info:
-        await create_and_post_agent_voucher(
+        create_and_post_agent_voucher(
             _agent_sale_request(test_period.id, bank_input_ids=[bank_input.id]),
             actor="api",
             idempotency_key=None,
@@ -966,7 +966,7 @@ async def test_agent_bank_driven_posting_can_link_ordinary_intake_source(
         actor="api",
     )
 
-    response = await create_and_post_agent_voucher(
+    response = create_and_post_agent_voucher(
         _agent_sale_request(
             test_period.id,
             bank_input_ids=[bank_input.id],
@@ -996,7 +996,7 @@ async def test_agent_rejects_booked_bank_transaction_without_creating_voucher(
     bank_input_dir,
 ):
     bank_input, transaction_ids = _processed_bank_input()
-    first = await create_and_post_agent_voucher(
+    first = create_and_post_agent_voucher(
         _agent_sale_request(
             test_period.id,
             bank_input_ids=[bank_input.id],
@@ -1008,7 +1008,7 @@ async def test_agent_rejects_booked_bank_transaction_without_creating_voucher(
     _, before_count = VoucherRepository.list_all()
 
     with pytest.raises(HTTPException) as exc_info:
-        await create_and_post_agent_voucher(
+        create_and_post_agent_voucher(
             _agent_sale_request(
                 test_period.id,
                 bank_input_ids=[bank_input.id],
@@ -1031,7 +1031,7 @@ async def test_agent_rejects_matched_bank_transaction_without_creating_voucher(
     bank_input_dir,
 ):
     bank_input, transaction_ids = _processed_bank_input()
-    voucher = await create_and_post_agent_voucher(
+    voucher = create_and_post_agent_voucher(
         _agent_sale_request(
             test_period.id,
             bank_input_ids=[bank_input.id],
@@ -1048,7 +1048,7 @@ async def test_agent_rejects_matched_bank_transaction_without_creating_voucher(
     _, before_count = VoucherRepository.list_all()
 
     with pytest.raises(HTTPException) as exc_info:
-        await create_and_post_agent_voucher(
+        create_and_post_agent_voucher(
             _agent_sale_request(
                 test_period.id,
                 bank_input_ids=[bank_input.id],
@@ -1076,7 +1076,7 @@ async def test_agent_rejects_unlinked_bank_transaction_before_voucher_creation(
     _, before_count = VoucherRepository.list_all()
 
     with pytest.raises(HTTPException) as exc_info:
-        await create_and_post_agent_voucher(
+        create_and_post_agent_voucher(
             _agent_sale_request(
                 test_period.id,
                 bank_input_ids=[bank_input.id],
@@ -1139,7 +1139,7 @@ async def test_posting_refuses_a_statement_row_booked_the_wrong_way(
     _, before = VoucherRepository.list_all()
 
     with pytest.raises(HTTPException) as exc_info:
-        await create_and_post_agent_voucher(
+        create_and_post_agent_voucher(
             _interest_request(
                 test_period.id,
                 [
@@ -1156,7 +1156,7 @@ async def test_posting_refuses_a_statement_row_booked_the_wrong_way(
     assert exc_info.value.detail["code"] == "bank_transaction_amount_mismatch"
     assert VoucherRepository.list_all()[1] == before
 
-    response = await create_and_post_agent_voucher(
+    response = create_and_post_agent_voucher(
         _interest_request(
             test_period.id,
             [
@@ -1185,7 +1185,7 @@ async def test_posting_refuses_several_tax_account_rows_on_one_voucher(
     )
 
     with pytest.raises(HTTPException) as exc_info:
-        await create_and_post_agent_voucher(
+        create_and_post_agent_voucher(
             _interest_request(
                 test_period.id,
                 [

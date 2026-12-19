@@ -81,7 +81,7 @@ def _invoice_response(item) -> ThreadDraftResponse:
 
 
 @router.get("", response_model=ThreadDraftListResponse)
-async def list_drafts(
+def list_drafts(
     view_key: str = Query(..., description="One of the seven views; unknown is 404."),
     status: str = Query(
         "all",
@@ -108,7 +108,7 @@ async def list_drafts(
 
 
 @router.post("/{draft_id}/reject", response_model=ThreadDraftResponse)
-async def reject_draft(draft_id: str, actor: str = Depends(get_human_actor)):
+def reject_draft(draft_id: str, actor: str = Depends(get_human_actor)):
     """`Kasta` on a pending voucher card (migration 052): the draft voucher is
     deleted and the row goes `rejected`. A logged-in human only -- the API
     key gets `403 human_only`. `404 draft_not_found`, `409

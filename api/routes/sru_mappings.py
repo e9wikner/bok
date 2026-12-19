@@ -27,7 +27,7 @@ class SRUFieldResponse(BaseModel):
 
 
 @sru_fields_router.get("", response_model=List[SRUFieldResponse])
-async def list_sru_fields(actor: str = Depends(get_current_actor)):
+def list_sru_fields(actor: str = Depends(get_current_actor)):
     """List the INK2R fields an account can be mapped to.
 
     Served from ``domain.sru_fields`` so the picker cannot offer a code whose
@@ -98,7 +98,7 @@ def _mapping_account_code(mapping: SRUMappingCreate) -> str:
 
 
 @router.get("/{fiscal_year_id}/sru-mappings", response_model=List[SRUMappingResponse])
-async def list_sru_mappings(
+def list_sru_mappings(
     fiscal_year_id: str,
     actor: str = Depends(get_current_actor),
     api_key: str = Depends(verify_api_key),
@@ -150,7 +150,7 @@ async def list_sru_mappings(
 @router.get(
     "/{fiscal_year_id}/sru-mappings/default", response_model=List[SRUMappingResponse]
 )
-async def list_default_sru_mappings(
+def list_default_sru_mappings(
     fiscal_year_id: str,
     actor: str = Depends(get_current_actor),
     api_key: str = Depends(verify_api_key),
@@ -188,7 +188,7 @@ async def list_default_sru_mappings(
 @router.post(
     "/{fiscal_year_id}/sru-mappings/inherit-previous", status_code=status.HTTP_200_OK
 )
-async def inherit_previous_year_sru_mappings(
+def inherit_previous_year_sru_mappings(
     fiscal_year_id: str,
     dry_run: bool = False,
     actor: str = Depends(get_current_actor),
@@ -239,7 +239,7 @@ class SRUMappingDiffResponse(BaseModel):
 @router.get(
     "/{fiscal_year_id}/sru-mappings/diff", response_model=SRUMappingDiffResponse
 )
-async def diff_sru_mappings(
+def diff_sru_mappings(
     fiscal_year_id: str,
     actor: str = Depends(get_current_actor),
     api_key: str = Depends(verify_api_key),
@@ -265,7 +265,7 @@ async def diff_sru_mappings(
 @router.post(
     "/{fiscal_year_id}/sru-mappings/reset-default", status_code=status.HTTP_200_OK
 )
-async def reset_sru_mappings_to_default(
+def reset_sru_mappings_to_default(
     fiscal_year_id: str,
     actor: str = Depends(get_current_actor),
     api_key: str = Depends(verify_api_key),
@@ -284,7 +284,7 @@ async def reset_sru_mappings_to_default(
 
 
 @router.post("/{fiscal_year_id}/sru-mappings", status_code=status.HTTP_201_CREATED)
-async def create_sru_mapping(
+def create_sru_mapping(
     fiscal_year_id: str,
     mapping: SRUMappingCreate,
     actor: str = Depends(get_current_actor),
@@ -364,7 +364,7 @@ async def create_sru_mapping(
     "/{fiscal_year_id}/sru-mappings/{mapping_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def delete_sru_mapping(
+def delete_sru_mapping(
     fiscal_year_id: str,
     mapping_id: str,
     actor: str = Depends(get_current_actor),
@@ -390,7 +390,7 @@ async def delete_sru_mapping(
 
 
 @router.get("/{fiscal_year_id}/sru-mappings/by-field/{sru_field}")
-async def get_accounts_by_sru_field(
+def get_accounts_by_sru_field(
     fiscal_year_id: str,
     sru_field: str,
     actor: str = Depends(get_current_actor),
@@ -439,7 +439,7 @@ async def get_accounts_by_sru_field(
 
 
 @router.post("/{fiscal_year_id}/sru-mappings/bulk", status_code=status.HTTP_201_CREATED)
-async def bulk_create_sru_mappings(
+def bulk_create_sru_mappings(
     fiscal_year_id: str,
     mappings: List[SRUMappingCreate],
     actor: str = Depends(get_current_actor),
