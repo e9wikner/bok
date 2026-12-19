@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import json
 import os
 import re
@@ -423,13 +424,13 @@ def cmd_worker(args: argparse.Namespace) -> None:
     with tempfile.TemporaryDirectory(prefix="bok-eval-") as tmp:
         db_path = Path(tmp) / "bokfoering.db"
         shutil.copy2(snap / "bokfoering.db", db_path)
-        _prepare_case_db(db_path, snap, case)
 
         _load_env(args.env)
         os.environ["DATABASE_URL"] = f"sqlite:///{db_path}"
         os.environ["INTAKE_DIR"] = str(snap / "intake")
 
         # Imported only now, after the environment points at the scratch copy.
+        from db.database import db
         from repositories.period_repo import PeriodRepository
         from services.agent_runtime import build_llm_client, compute_cost_ore
         from services.agent_session import run_session
@@ -439,6 +440,14 @@ def cmd_worker(args: argparse.Namespace) -> None:
         from services.llm_catalog import catalog_from_json
 
         _check_scratch_settings(db_path, snap)
+
+        # The snapshot has the schema of the day it was frozen; the code is
+        # today's. Bring the copy up to date as the API does at startup,
+        # before the case is prepared, so the triggers that newer migrations
+        # add are dropped with the rest. The snapshot itself is never changed.
+        with contextlib.redirect_stdout(sys.stderr):
+            db.init_db()
+        _prepare_case_db(db_path, snap, case)
 
         if args.catalog_json:
             set_catalog(catalog_from_json(json.loads(args.catalog_json.read_text())))
