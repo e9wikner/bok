@@ -33,7 +33,7 @@ def _not_found(exc: Exception) -> HTTPException:
 
 
 @router.get("/{fiscal_year_id}")
-async def get_bokslut(fiscal_year_id: str):
+def get_bokslut(fiscal_year_id: str):
     from services.bokslut import BokslutService
 
     try:
@@ -43,7 +43,7 @@ async def get_bokslut(fiscal_year_id: str):
 
 
 @router.get("/{fiscal_year_id}/uppgifter")
-async def get_uppgifter(fiscal_year_id: str):
+def get_uppgifter(fiscal_year_id: str):
     from services.bokslut_inputs import BokslutInputsService, schema
 
     service = BokslutInputsService()
@@ -57,7 +57,7 @@ async def get_uppgifter(fiscal_year_id: str):
 
 
 @router.post("/{fiscal_year_id}/uppgifter")
-async def post_uppgifter(
+def post_uppgifter(
     fiscal_year_id: str, body: UppgifterIn, caller: Caller = Depends(get_caller)
 ):
     from services.bokslut_inputs import BokslutInputsService
@@ -81,7 +81,7 @@ async def post_uppgifter(
 
 
 @router.get("/{fiscal_year_id}/filer/{name}")
-async def get_fil(fiscal_year_id: str, name: str):
+def get_fil(fiscal_year_id: str, name: str):
     from services.bokslut import BokslutService
 
     try:
@@ -100,7 +100,7 @@ async def get_fil(fiscal_year_id: str, name: str):
 
 
 @router.get("/{fiscal_year_id}/arsredovisning.html", response_class=HTMLResponse)
-async def get_arsredovisning_html(fiscal_year_id: str):
+def get_arsredovisning_html(fiscal_year_id: str):
     from services.arsredovisning import render_arsredovisning_html
 
     try:

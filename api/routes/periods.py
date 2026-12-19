@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/v1", tags=["periods"])
     response_model=FiscalYearResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_fiscal_year(
+def create_fiscal_year(
     request: FiscalYearCreateRequest,
     actor: str = Depends(get_current_actor),
 ):
@@ -68,7 +68,7 @@ async def create_fiscal_year(
 
 
 @router.get("/fiscal-years", response_model=dict)
-async def list_fiscal_years(
+def list_fiscal_years(
     ledger: LedgerService = Depends(get_ledger_service),
 ):
     """List all fiscal years."""
@@ -80,7 +80,7 @@ async def list_fiscal_years(
 
 
 @router.get("/fiscal-years/{fy_id}", response_model=FiscalYearResponse)
-async def get_fiscal_year(
+def get_fiscal_year(
     fy_id: str,
     ledger: LedgerService = Depends(get_ledger_service),
 ):
@@ -96,7 +96,7 @@ async def get_fiscal_year(
 @router.post(
     "/periods", response_model=PeriodResponse, status_code=status.HTTP_201_CREATED
 )
-async def create_period(
+def create_period(
     fiscal_year_id: str,
     year: int,
     month: int,
@@ -120,7 +120,7 @@ async def create_period(
 
 
 @router.get("/periods", response_model=dict)
-async def list_periods(
+def list_periods(
     fiscal_year_id: Optional[str] = None,
     ledger: LedgerService = Depends(get_ledger_service),
 ):
@@ -137,7 +137,7 @@ async def list_periods(
 
 
 @router.get("/periods/{period_id}", response_model=PeriodResponse)
-async def get_period(
+def get_period(
     period_id: str,
     ledger: LedgerService = Depends(get_ledger_service),
 ):
@@ -151,7 +151,7 @@ async def get_period(
 
 
 @router.post("/fiscal-years/{fy_id}/lock", response_model=FiscalYearResponse)
-async def lock_fiscal_year(
+def lock_fiscal_year(
     fy_id: str,
     ledger: LedgerService = Depends(get_ledger_service),
     actor: str = Depends(get_current_actor),
@@ -171,7 +171,7 @@ async def lock_fiscal_year(
 
 
 @router.post("/fiscal-years/{fy_id}/unlock", response_model=FiscalYearResponse)
-async def unlock_fiscal_year(
+def unlock_fiscal_year(
     fy_id: str,
     ledger: LedgerService = Depends(get_ledger_service),
     actor: str = Depends(get_human_actor),
@@ -193,7 +193,7 @@ async def unlock_fiscal_year(
     "/fiscal-years/{fy_id}/opening-balances",
     response_model=OpeningBalanceResponse,
 )
-async def get_opening_balances(fy_id: str):
+def get_opening_balances(fy_id: str):
     """
     The fiscal year's opening balance (ingående balans, IB).
 
@@ -214,7 +214,7 @@ async def get_opening_balances(fy_id: str):
     "/fiscal-years/{fy_id}/opening-balances",
     response_model=OpeningBalanceResponse,
 )
-async def put_opening_balances(
+def put_opening_balances(
     fy_id: str,
     request: OpeningBalanceRequest,
     actor: str = Depends(get_current_actor),
@@ -256,7 +256,7 @@ def _opening_balance_response(opening: OpeningBalance) -> OpeningBalanceResponse
 
 
 @router.post("/periods/{period_id}/lock", response_model=PeriodResponse)
-async def lock_period(
+def lock_period(
     period_id: str,
     ledger: LedgerService = Depends(get_ledger_service),
     actor: str = Depends(get_current_actor),
@@ -277,7 +277,7 @@ async def lock_period(
 
 
 @router.post("/periods/{period_id}/unlock", response_model=PeriodResponse)
-async def unlock_period(
+def unlock_period(
     period_id: str,
     ledger: LedgerService = Depends(get_ledger_service),
     actor: str = Depends(get_human_actor),

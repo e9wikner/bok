@@ -30,7 +30,7 @@ class UpdateAgentInstructionRequest(BaseModel):
 
 
 @router.get("/entrypoint", response_model=dict)
-async def get_agent_instruction_entrypoint():
+def get_agent_instruction_entrypoint():
     """Return the public-safe startup contract for external bookkeeping agents."""
     return {
         "service": "bokfoering-api",
@@ -288,7 +288,7 @@ async def get_agent_instruction_entrypoint():
 
 
 @router.get("/accounting", response_model=dict)
-async def get_accounting_instructions(actor: str = Depends(get_current_actor)):
+def get_accounting_instructions(actor: str = Depends(get_current_actor)):
     """Get both system and company instructions for the accounting agent.
 
     Returns:
@@ -307,7 +307,7 @@ async def get_accounting_instructions(actor: str = Depends(get_current_actor)):
 
 
 @router.get("/invoicing", response_model=dict)
-async def get_invoicing_instructions(actor: str = Depends(get_current_actor)):
+def get_invoicing_instructions(actor: str = Depends(get_current_actor)):
     """Get both system and company instructions for the invoicing agent.
 
     Returns:
@@ -326,7 +326,7 @@ async def get_invoicing_instructions(actor: str = Depends(get_current_actor)):
 
 
 @router.put("/accounting", response_model=dict)
-async def update_accounting_instructions(
+def update_accounting_instructions(
     request: UpdateAgentInstructionRequest,
     actor: str = Depends(get_current_actor),
 ):
@@ -344,7 +344,7 @@ async def update_accounting_instructions(
 
 
 @router.put("/invoicing", response_model=dict)
-async def update_invoicing_instructions(
+def update_invoicing_instructions(
     request: UpdateAgentInstructionRequest,
     actor: str = Depends(get_current_actor),
 ):
@@ -362,7 +362,7 @@ async def update_invoicing_instructions(
 
 
 @router.get("/accounting/versions", response_model=dict)
-async def list_accounting_instruction_versions(actor: str = Depends(get_current_actor)):
+def list_accounting_instruction_versions(actor: str = Depends(get_current_actor)):
     """List company instruction versions, newest first.
 
     System instructions are version-controlled in Git and not listed here.
@@ -377,7 +377,7 @@ async def list_accounting_instruction_versions(actor: str = Depends(get_current_
 
 
 @router.get("/invoicing/versions", response_model=dict)
-async def list_invoicing_instruction_versions(actor: str = Depends(get_current_actor)):
+def list_invoicing_instruction_versions(actor: str = Depends(get_current_actor)):
     """List company instruction versions, newest first.
 
     System instructions are version-controlled in Git and not listed here.
@@ -392,7 +392,7 @@ async def list_invoicing_instruction_versions(actor: str = Depends(get_current_a
 
 
 @router.get("/system/accounting", response_model=dict)
-async def get_accounting_system_instructions_only(
+def get_accounting_system_instructions_only(
     actor: str = Depends(get_current_actor),
 ):
     """Get only the system instructions for accounting.
@@ -403,7 +403,7 @@ async def get_accounting_system_instructions_only(
 
 
 @router.get("/system/invoicing", response_model=dict)
-async def get_invoicing_system_instructions_only(
+def get_invoicing_system_instructions_only(
     actor: str = Depends(get_current_actor),
 ):
     """Get only the system instructions for invoicing.

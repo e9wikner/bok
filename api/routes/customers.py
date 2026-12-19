@@ -23,7 +23,7 @@ class CreateCustomerRequest(BaseModel):
 
 
 @router.get("", response_model=dict)
-async def list_customers(
+def list_customers(
     active_only: bool = Query(True),
     search: Optional[str] = Query(None),
 ):
@@ -33,7 +33,7 @@ async def list_customers(
 
 
 @router.post("", response_model=dict, status_code=status.HTTP_201_CREATED)
-async def create_customer(
+def create_customer(
     request: CreateCustomerRequest,
     actor: str = Depends(get_current_actor),
 ):

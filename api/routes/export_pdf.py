@@ -87,7 +87,7 @@ def _pdf_response(pdf_bytes: bytes, filename: str) -> Response:
 
 
 @router.get("/invoice/{invoice_id}")
-async def export_invoice_pdf(
+def export_invoice_pdf(
     invoice_id: str,
     pdf_service: PDFExportService = Depends(_get_pdf_service),
 ):
@@ -110,7 +110,7 @@ async def export_invoice_pdf(
 
 
 @router.get("/payslip/{payslip_id}")
-async def export_payslip_pdf(
+def export_payslip_pdf(
     payslip_id: str,
     pdf_service: PDFExportService = Depends(_get_pdf_service),
 ):

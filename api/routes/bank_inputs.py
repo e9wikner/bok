@@ -67,7 +67,7 @@ async def upload_bank_input(
 
 
 @router.get("/{bank_input_id}", response_model=dict)
-async def get_bank_input(
+def get_bank_input(
     bank_input_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -79,7 +79,7 @@ async def get_bank_input(
 
 
 @router.get("/{bank_input_id}/file")
-async def get_bank_input_file(
+def get_bank_input_file(
     bank_input_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -98,7 +98,7 @@ async def get_bank_input_file(
 
 
 @router.delete("/{bank_input_id}", status_code=http_status.HTTP_204_NO_CONTENT)
-async def delete_bank_input(
+def delete_bank_input(
     bank_input_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -110,7 +110,7 @@ async def delete_bank_input(
 
 
 @router.get("/transactions/open", response_model=dict)
-async def list_open_bank_transactions(fiscal_year_id: str):
+def list_open_bank_transactions(fiscal_year_id: str):
     """Statement transactions in the fiscal year that no voucher accounts
     for: not linked, not matched, not ignored and not a purchase booked from
     its receipt (`StatementMatchService.unaccounted_transactions`). Each
@@ -154,7 +154,7 @@ class UnlinkBankTransactionRequest(BaseModel):
 
 
 @router.post("/transactions/{bank_transaction_id}/unlink", response_model=dict)
-async def unlink_bank_transaction(
+def unlink_bank_transaction(
     bank_transaction_id: str,
     request: UnlinkBankTransactionRequest,
     actor: str = Depends(get_current_actor),

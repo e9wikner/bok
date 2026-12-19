@@ -38,7 +38,7 @@ def _ören_to_kr(amount: int) -> float:
 
 
 @router.get("/options")
-async def get_report_options():
+def get_report_options():
     """Return fiscal years and month options used by report views and agents."""
     fiscal_years = PeriodRepository.list_fiscal_years()
     years = []
@@ -70,7 +70,7 @@ async def get_report_options():
 
 
 @router.get("/income-statement")
-async def get_income_statement(
+def get_income_statement(
     fiscal_year_id: Optional[str] = Query(None),
     year: Optional[int] = Query(None),
     month: Optional[int] = Query(None),
@@ -89,7 +89,7 @@ async def get_income_statement(
 
 
 @router.get("/balance-sheet")
-async def get_balance_sheet(
+def get_balance_sheet(
     fiscal_year_id: Optional[str] = Query(None),
     year: Optional[int] = Query(None),
     as_of_date: Optional[str] = Query(None),
@@ -155,7 +155,7 @@ def _ledger_opening(
 
 
 @router.get("/general-ledger/{account_code}")
-async def get_general_ledger(
+def get_general_ledger(
     account_code: str,
     fiscal_year_id: Optional[str] = Query(None),
     year: Optional[int] = Query(None),

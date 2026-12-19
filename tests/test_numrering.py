@@ -80,6 +80,16 @@ INDEXES_001 = {
     "idx_vouchers_status": "CREATE INDEX idx_vouchers_status ON vouchers(status)",
     "idx_vouchers_date": "CREATE INDEX idx_vouchers_date ON vouchers(date)",
 }
+# Added later on top of 001's, by migration 063.
+INDEXES_063 = {
+    "idx_vouchers_correction_of": (
+        "CREATE INDEX idx_vouchers_correction_of ON vouchers(correction_of)\n"
+        "    WHERE correction_of IS NOT NULL"
+    ),
+    "idx_vouchers_fiscal_year": (
+        "CREATE INDEX idx_vouchers_fiscal_year ON vouchers(fiscal_year_id, status)"
+    ),
+}
 
 # Today's data: posted and draft vouchers in two series, a posted correction,
 # and drafts that carry a number — as the code writes them before F2.
@@ -271,7 +281,7 @@ def test_1_migration_keeps_posted_rows_and_clears_draft_numbers(v26_db):
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
-    # Indexes from 001 and all four triggers from 014, verbatim. The review
+    # Indexes from 001 and 063 and all four triggers from 014, verbatim. The review
     # tables (migration 055) only have "vouchers" in their names.
     objects = {
         r["name"]: r["sql"]
@@ -281,7 +291,7 @@ def test_1_migration_keeps_posted_rows_and_clears_draft_numbers(v26_db):
             "AND tbl_name NOT LIKE 'review\\_%' ESCAPE '\\'"
         )
     }
-    assert objects == {**INDEXES_001, **TRIGGERS_014}
+    assert objects == {**INDEXES_001, **INDEXES_063, **TRIGGERS_014}
     assert (
         conn.execute(
             "SELECT COUNT(*) FROM sqlite_master WHERE name = 'vouchers_new'"

@@ -67,7 +67,7 @@ class AgentFailedRequest(BaseModel):
 
 
 @router.post("/vouchers", response_model=dict, status_code=status.HTTP_201_CREATED)
-async def create_and_post_agent_voucher(
+def create_and_post_agent_voucher(
     request: AgentVoucherRequest,
     actor: str = Depends(get_current_actor),
     idempotency_key: Optional[str] = Depends(get_idempotency_key),
@@ -154,7 +154,7 @@ def _create_and_post_voucher(
 
 
 @router.get("/intake/pending", response_model=dict)
-async def list_pending_intake_sources(
+def list_pending_intake_sources(
     limit: int = 100,
     offset: int = 0,
     actor: str = Depends(get_current_actor),
@@ -225,7 +225,7 @@ def _agent_queue_timestamp(item: dict) -> str:
 
 
 @router.post("/intake/{source_id}/processing", response_model=dict)
-async def record_intake_processing(
+def record_intake_processing(
     source_id: str,
     request: AgentProcessingRequest,
     actor: str = Depends(get_current_actor),
@@ -244,7 +244,7 @@ async def record_intake_processing(
 
 
 @router.post("/intake/{source_id}/failed", response_model=dict)
-async def record_intake_failed(
+def record_intake_failed(
     source_id: str,
     request: AgentFailedRequest,
     actor: str = Depends(get_current_actor),
@@ -333,7 +333,7 @@ def _run_core_fields(run: AgentRun) -> dict:
 
 
 @router.get("/status", response_model=AgentStatusResponse)
-async def get_agent_status(
+def get_agent_status(
     actor: str = Depends(get_current_actor),
 ):
     """`GET /api/v1/agent/status`.
@@ -437,7 +437,7 @@ async def get_agent_status(
 
 
 @router.get("/stats", response_model=AgentStatsResponse)
-async def get_agent_stats(
+def get_agent_stats(
     actor: str = Depends(get_current_actor),
 ):
     """`GET /api/v1/agent/stats`: cost, outcome per underlag, later
@@ -449,7 +449,7 @@ async def get_agent_stats(
 
 
 @router.get("/model", response_model=dict)
-async def get_agent_model(
+def get_agent_model(
     actor: str = Depends(get_current_actor),
 ):
     """The model the agent runs on, who chose it, and every model that can be
@@ -461,7 +461,7 @@ async def get_agent_model(
 
 
 @router.put("/model", response_model=dict)
-async def set_agent_model(
+def set_agent_model(
     request: LlmModelRequest,
     actor: str = Depends(get_human_actor),
 ):
@@ -484,7 +484,7 @@ async def set_agent_model(
 
 
 @router.post("/test/ping", response_model=dict)
-async def test_agent_connectivity(
+def test_agent_connectivity(
     actor: str = Depends(get_current_actor),
 ):
     """

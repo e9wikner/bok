@@ -142,7 +142,7 @@ def _post_response(post: ThreadPost) -> ThreadPostResponse:
 
 
 @router.get("/{view_key}", response_model=ThreadResponse)
-async def get_thread(
+def get_thread(
     view_key: str,
     since: Optional[int] = Query(
         None,
@@ -191,7 +191,7 @@ async def get_thread(
     response_model=ThreadMessageResponse,
     status_code=http_status.HTTP_201_CREATED,
 )
-async def post_message(
+def post_message(
     view_key: str,
     request: ThreadMessageRequest,
     fiscal_year_id: Optional[str] = _fiscal_year_query(),
@@ -271,7 +271,7 @@ async def post_message(
 
 
 @router.post("/{view_key}/reset", response_model=ThreadResetResponse)
-async def reset_thread(
+def reset_thread(
     view_key: str,
     fiscal_year_id: Optional[str] = _fiscal_year_query(),
     actor: str = Depends(get_current_actor),

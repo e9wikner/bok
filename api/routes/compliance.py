@@ -12,7 +12,7 @@ compliance_service = ComplianceService()
 
 
 @router.post("/check")
-async def run_compliance_check():
+def run_compliance_check():
     """Run all BFL compliance checks.
 
     Checks for:
@@ -32,7 +32,7 @@ async def run_compliance_check():
 
 
 @router.get("/issues")
-async def list_issues(
+def list_issues(
     severity: Optional[str] = Query(
         None, description="Filter by severity: critical, error, warning, info"
     ),

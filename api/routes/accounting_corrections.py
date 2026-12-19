@@ -12,7 +12,7 @@ router = APIRouter(
 
 
 @router.get("", response_model=dict)
-async def list_accounting_corrections(
+def list_accounting_corrections(
     limit: int = Query(100, ge=1, le=500),
     actor: str = Depends(get_current_actor),
 ):

@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/v1/invoices", tags=["invoices"])
 
 
 @router.get("", response_model=dict)
-async def list_invoices(
+def list_invoices(
     status_filter: Optional[str] = None,
     search: str = Query(None, description="Search customer name or invoice number"),
     limit: int = Query(None, description="Max invoices to return"),
@@ -142,7 +142,7 @@ def _invoice_row_to_dict(r) -> dict:
 
 
 @router.get("/{invoice_id}", response_model=dict)
-async def get_invoice(invoice_id: str):
+def get_invoice(invoice_id: str):
     """Get invoice by ID."""
     service = InvoiceService()
     invoice = service.invoices.get(invoice_id)
@@ -183,7 +183,7 @@ async def get_invoice(invoice_id: str):
 
 
 @router.get("/{invoice_id}/pdf")
-async def get_invoice_pdf(invoice_id: str):
+def get_invoice_pdf(invoice_id: str):
     """
     The PDF stored when the invoice was issued, byte for byte.
     It is never rendered again.
@@ -232,7 +232,7 @@ class RegisterPaymentRequest(BaseModel):
 
 
 @router.post("/{invoice_id}/payment", response_model=dict)
-async def register_payment(
+def register_payment(
     invoice_id: str,
     request: RegisterPaymentRequest,
     actor: str = Depends(get_current_actor),

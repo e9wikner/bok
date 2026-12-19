@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
 
 
 @router.post("", response_model=AccountResponse, status_code=status.HTTP_201_CREATED)
-async def create_account(
+def create_account(
     request: CreateAccountRequest,
     ledger: LedgerService = Depends(get_ledger_service),
     actor: str = Depends(get_current_actor),
@@ -41,7 +41,7 @@ async def create_account(
 
 
 @router.get("", response_model=AccountListResponse)
-async def list_accounts(
+def list_accounts(
     active_only: bool = True,
     ledger: LedgerService = Depends(get_ledger_service),
 ):
@@ -57,7 +57,7 @@ async def list_accounts(
 
 
 @router.get("/with-transactions", response_model=dict)
-async def list_accounts_with_transactions(
+def list_accounts_with_transactions(
     fiscal_year_id: str,
     ledger: LedgerService = Depends(get_ledger_service),
 ):
@@ -69,7 +69,7 @@ async def list_accounts_with_transactions(
 
 
 @router.get("/{code}", response_model=AccountResponse)
-async def get_account(
+def get_account(
     code: str,
     ledger: LedgerService = Depends(get_ledger_service),
 ):

@@ -113,7 +113,7 @@ def _decision_response(view: DecisionView) -> DecisionResponse:
 
 
 @router.get("", response_model=DecisionListResponse)
-async def list_decisions(
+def list_decisions(
     status: str = Query(
         "open",
         description="`open` (default), `answered` or `all` -- unknown value is 400.",
@@ -167,7 +167,7 @@ async def list_decisions(
 
 
 @router.get("/{decision_id}", response_model=DecisionResponse)
-async def get_decision(
+def get_decision(
     decision_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -192,7 +192,7 @@ async def get_decision(
     "/{decision_id}/dismiss",
     status_code=http_status.HTTP_204_NO_CONTENT,
 )
-async def dismiss_decision(
+def dismiss_decision(
     decision_id: str,
     actor: str = Depends(get_human_actor),
 ):
@@ -226,7 +226,7 @@ async def dismiss_decision(
     response_model=DecisionAnswerResponse,
     status_code=http_status.HTTP_202_ACCEPTED,
 )
-async def answer_decision(
+def answer_decision(
     decision_id: str,
     request: DecisionAnswerRequest,
     caller: Caller = Depends(get_caller),

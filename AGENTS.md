@@ -119,6 +119,15 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
 - **SQLite connections are thread-local, with WAL mode** (`db/database.py`).
   Required for FastAPI/uvicorn thread safety — do not cache a connection across
   threads or share one between requests.
+- **A route handler is `def` unless it awaits something.** An `async def`
+  handler runs on the event loop, and our SQLite calls are blocking, so one
+  slow handler stalled every request. `tests/test_route_handlers.py` guards it.
+- **Voucher lists are only fast with the planner's help** (migration 063).
+  The derived fields in `repositories/voucher_repo.py` are correlated
+  subqueries per voucher. They rely on the partial index on
+  `vouchers.correction_of` and on `CROSS JOIN` to fix the join order, not on
+  ANALYZE statistics (there are none). Check `EXPLAIN QUERY PLAN` when
+  changing one: a `SCAN` inside a subquery makes a year take seconds.
 - **Migrations are plain numbered SQL files** in `db/migrations/`, applied in
   order at startup. Add a new file; never edit an applied one.
 - **Opening balance (IB) is not a voucher** (`services/opening_balance.py`).

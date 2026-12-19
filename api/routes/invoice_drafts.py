@@ -82,7 +82,7 @@ class UpdateInvoiceDraftRequest(CreateInvoiceDraftRequest):
 
 
 @router.post("", response_model=dict, status_code=status.HTTP_201_CREATED)
-async def create_invoice_draft(
+def create_invoice_draft(
     request: CreateInvoiceDraftRequest,
     actor: str = Depends(get_current_actor),
 ):
@@ -111,7 +111,7 @@ async def create_invoice_draft(
 
 
 @router.get("", response_model=dict)
-async def list_invoice_drafts(
+def list_invoice_drafts(
     status_filter: Optional[str] = Query(None),
 ):
     drafts = InvoiceDraftService().list_drafts(status=status_filter)
@@ -119,7 +119,7 @@ async def list_invoice_drafts(
 
 
 @router.get("/{draft_id}", response_model=dict)
-async def get_invoice_draft(draft_id: str):
+def get_invoice_draft(draft_id: str):
     try:
         return _draft_to_dict(InvoiceDraftService().get_draft(draft_id))
     except ValidationError as exc:
@@ -129,7 +129,7 @@ async def get_invoice_draft(draft_id: str):
 
 
 @router.put("/{draft_id}", response_model=dict)
-async def update_invoice_draft(
+def update_invoice_draft(
     draft_id: str,
     request: UpdateInvoiceDraftRequest,
     actor: str = Depends(get_current_actor),
@@ -170,7 +170,7 @@ _ISSUE_CONFLICTS = ("draft_already_issued", "number_taken", "period_locked")
     response_model=dict,
     status_code=status.HTTP_201_CREATED,
 )
-async def issue_invoice_draft(
+def issue_invoice_draft(
     draft_id: str,
     actor: str = Depends(get_human_actor),
 ):
@@ -237,7 +237,7 @@ def _thread_hook(hook, draft_id: str, actor: str) -> None:
 
 
 @router.post("/{draft_id}/reject", response_model=dict)
-async def reject_invoice_draft(
+def reject_invoice_draft(
     draft_id: str,
     actor: str = Depends(get_current_actor),
 ):

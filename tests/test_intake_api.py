@@ -222,12 +222,12 @@ async def test_intake_upload_download_pending_and_soft_delete_api(
     assert exc_info.value.status_code == 400
     assert exc_info.value.detail["code"] == "file_too_large"
 
-    pending = await list_pending_intake_sources(actor="api")
+    pending = list_pending_intake_sources(actor="api")
     pending_items = pending["items"]
     assert len(pending_items) == 1
     assert pending_items[0]["download_url"] == f"/api/v1/intake/{source['id']}/file"
 
-    download = await get_intake_source_file(source["id"], actor="api")
+    download = get_intake_source_file(source["id"], actor="api")
     assert download.status_code == 200
     assert Path(download.path).read_bytes() == content
 
@@ -238,10 +238,10 @@ async def test_intake_upload_download_pending_and_soft_delete_api(
         )
     assert exc_info.value.status_code == 401
 
-    deleted = await delete_intake_source(source["id"], actor="api")
+    deleted = delete_intake_source(source["id"], actor="api")
     assert deleted is None
 
-    pending = await list_pending_intake_sources(actor="api")
+    pending = list_pending_intake_sources(actor="api")
     assert pending["items"] == []
 
     stored = IntakeRepository.get_source(source["id"])
@@ -273,7 +273,7 @@ async def test_agent_failed_outcome_persists_attempt_and_hides_pending_source(
 
     from api.routes.agent import AgentFailedRequest
 
-    attempt = await record_intake_failed(
+    attempt = record_intake_failed(
         source.id,
         AgentFailedRequest(
             summary="Could not process",
@@ -293,10 +293,10 @@ async def test_agent_failed_outcome_persists_attempt_and_hides_pending_source(
     assert attempts[0].summary == "Could not process"
     assert attempts[0].error_detail == "Missing accounting period"
 
-    pending = await list_pending_intake_sources(actor="api")
+    pending = list_pending_intake_sources(actor="api")
     assert pending["items"] == []
 
-    deleted = await delete_intake_source(source.id, actor="api")
+    deleted = delete_intake_source(source.id, actor="api")
     assert deleted is None
     stored = IntakeRepository.get_source(source.id)
     assert stored is not None
@@ -325,7 +325,7 @@ async def test_intake_workspace_failed_source_detail_includes_full_error_without
         actor="api",
     )
 
-    workspace = await list_intake_workspace(status="failed", actor="api")
+    workspace = list_intake_workspace(status="failed", actor="api")
     assert workspace["total"] == 1
     assert workspace["status_counts"]["failed"] == 1
     item = workspace["items"][0]
@@ -334,7 +334,7 @@ async def test_intake_workspace_failed_source_detail_includes_full_error_without
     assert item["latest_error_detail"] == "Missing supplier name and accounting period"
     assert "stored_path" not in repr(item)
 
-    detail = await get_intake_workspace_detail("voucher_source", source.id, actor="api")
+    detail = get_intake_workspace_detail("voucher_source", source.id, actor="api")
     assert detail["kind"] == "voucher_source"
     assert detail["processing_attempts"][0]["error_detail"] == (
         "Missing supplier name and accounting period"
@@ -367,7 +367,7 @@ async def test_intake_file_api_rejects_outside_root_stored_path(
     db.commit()
 
     with pytest.raises(HTTPException) as exc_info:
-        await get_intake_source_file(source.id, actor="api")
+        get_intake_source_file(source.id, actor="api")
     assert exc_info.value.status_code == 403
 
 
@@ -386,7 +386,7 @@ async def test_agent_voucher_posts_and_links_single_intake_source(
         actor="api",
     )
 
-    response = await create_and_post_agent_voucher(
+    response = create_and_post_agent_voucher(
         AgentVoucherRequest(
             date=date(2026, 3, 15),
             period_id=test_period.id,
@@ -426,7 +426,7 @@ async def test_agent_voucher_posts_and_links_single_intake_source(
     assert attempts[0].summary == "Receipt matched to sale and VAT"
     assert attempts[0].voucher_id == response["id"]
 
-    source_context = await get_voucher_source_context(
+    source_context = get_voucher_source_context(
         response["id"],
         actor="api",
     )
@@ -453,7 +453,7 @@ async def test_voucher_source_context_correction_chain_includes_reason(
         source_type="receipt",
         actor="api",
     )
-    response = await create_and_post_agent_voucher(
+    response = create_and_post_agent_voucher(
         AgentVoucherRequest(
             date=date(2026, 3, 20),
             period_id=test_period.id,
@@ -476,7 +476,7 @@ async def test_voucher_source_context_correction_chain_includes_reason(
         corrected_by="api",
     )
 
-    source_context = await get_voucher_source_context(
+    source_context = get_voucher_source_context(
         response["id"],
         actor="api",
     )
@@ -503,7 +503,7 @@ async def test_agent_voucher_without_source_traceability_is_rejected(
     _, before_count = VoucherRepository.list_all()
 
     with pytest.raises(ValidationError) as exc_info:
-        await create_and_post_agent_voucher(
+        create_and_post_agent_voucher(
             AgentVoucherRequest(
                 date=date(2026, 3, 16),
                 period_id=test_period.id,
@@ -551,14 +551,14 @@ async def test_agent_voucher_rejects_duplicate_intake_link(
             VoucherRowRequest(account="2610", debit=0, credit=2500),
         ],
     )
-    first = await create_and_post_agent_voucher(
+    first = create_and_post_agent_voucher(
         request,
         actor="api",
         idempotency_key=None,
     )
 
     with pytest.raises(HTTPException) as exc_info:
-        await create_and_post_agent_voucher(
+        create_and_post_agent_voucher(
             request.model_copy(update={"description": "Duplicate booking attempt"}),
             actor="api",
             idempotency_key=None,
@@ -595,7 +595,7 @@ async def test_agent_voucher_can_link_multiple_intake_sources(
         actor="api",
     )
 
-    response = await create_and_post_agent_voucher(
+    response = create_and_post_agent_voucher(
         AgentVoucherRequest(
             date=date(2026, 3, 18),
             period_id=test_period.id,
@@ -713,7 +713,7 @@ async def test_intake_workspace_detail_returns_agent_guidance(
         agent_guidance="Use account 5460",
     )
 
-    detail = await get_intake_workspace_detail("voucher_source", source.id, actor="api")
+    detail = get_intake_workspace_detail("voucher_source", source.id, actor="api")
     assert detail["agent_guidance"] == "Use account 5460"
 
 
@@ -733,7 +733,7 @@ async def test_agent_pending_queue_returns_guidance(
         agent_guidance="Priority booking",
     )
 
-    pending = await list_pending_intake_sources(actor="api")
+    pending = list_pending_intake_sources(actor="api")
     voucher_item = next(item for item in pending["items"] if item["id"] == source.id)
     assert voucher_item["guidance"] == "Priority booking"
 
@@ -754,7 +754,7 @@ async def test_update_agent_guidance_for_pending_source(
         agent_guidance="Initial guidance",
     )
 
-    updated = await update_intake_agent_guidance(
+    updated = update_intake_agent_guidance(
         source.id,
         UpdateAgentGuidanceRequest(agent_guidance="Updated guidance"),
         actor="api",
@@ -782,7 +782,7 @@ async def test_update_agent_guidance_whitespace_clears_to_null(
         agent_guidance="To be cleared",
     )
 
-    updated = await update_intake_agent_guidance(
+    updated = update_intake_agent_guidance(
         source.id,
         UpdateAgentGuidanceRequest(agent_guidance="   "),
         actor="api",
@@ -818,7 +818,7 @@ async def test_update_agent_guidance_rejected_for_processed_source(
     )
 
     with pytest.raises(HTTPException) as exc_info:
-        await update_intake_agent_guidance(
+        update_intake_agent_guidance(
             source.id,
             UpdateAgentGuidanceRequest(agent_guidance="Should fail"),
             actor="api",
@@ -849,14 +849,14 @@ async def test_retry_puts_failed_source_back_in_pending_queue(test_db, intake_di
     service = IntakeService()
     source = _failed_source(service, b"%PDF-1.4 retry")
 
-    result = await retry_intake_source(
+    result = retry_intake_source(
         source.id, RetryRequest(agent_guidance="Omvänd skattskyldighet"), actor="api"
     )
 
     assert result["status"] == "pending"
     assert result["agent_guidance"] == "Omvänd skattskyldighet"
     assert result["pass_started"] is False  # runtime off in tests
-    pending = await list_pending_intake_sources(actor="api")
+    pending = list_pending_intake_sources(actor="api")
     assert [item["id"] for item in pending["items"]] == [source.id]
     # The failed attempt stays: history is append-only.
     attempts = IntakeRepository.list_attempts_for_source(source.id)
@@ -868,7 +868,7 @@ async def test_retry_without_guidance_keeps_existing_guidance(test_db, intake_di
     service = IntakeService()
     source = _failed_source(service, b"%PDF-1.4 retry keep")
 
-    result = await retry_intake_source(source.id, None, actor="api")
+    result = retry_intake_source(source.id, None, actor="api")
 
     assert result["status"] == "pending"
     assert result["agent_guidance"] == "Original guidance"
@@ -887,7 +887,7 @@ async def test_retry_rejected_for_pending_source(test_db, intake_dir):
     )
 
     with pytest.raises(HTTPException) as exc_info:
-        await retry_intake_source(source.id, None, actor="api")
+        retry_intake_source(source.id, None, actor="api")
     assert exc_info.value.status_code == 409
     assert exc_info.value.detail["code"] == "intake_not_retryable"
 

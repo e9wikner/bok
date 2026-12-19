@@ -64,7 +64,7 @@ class AttachPayslipRequest(BaseModel):
 
 
 @router.get("/employees", response_model=dict)
-async def list_employees(
+def list_employees(
     active_only: bool = False,
     search: Optional[str] = Query(None),
 ):
@@ -79,7 +79,7 @@ async def list_employees(
 
 
 @router.post("/employees", response_model=dict, status_code=status.HTTP_201_CREATED)
-async def create_employee(
+def create_employee(
     request: EmployeeRequest,
     actor: str = Depends(get_current_actor),
 ):
@@ -98,7 +98,7 @@ async def create_employee(
 
 
 @router.put("/employees/{employee_id}", response_model=dict)
-async def update_employee(
+def update_employee(
     employee_id: str,
     request: EmployeeRequest,
     actor: str = Depends(get_current_actor),
@@ -122,7 +122,7 @@ async def update_employee(
 
 
 @router.put("/employees/{employee_id}/salary", response_model=dict)
-async def set_salary_setting(
+def set_salary_setting(
     employee_id: str,
     request: SalarySettingRequest,
     actor: str = Depends(get_current_actor),
@@ -146,7 +146,7 @@ async def set_salary_setting(
 
 
 @router.get("/runs", response_model=dict)
-async def list_payroll_runs(
+def list_payroll_runs(
     fiscal_year: Optional[FiscalYear] = Depends(get_fiscal_year_filter),
 ):
     """Every payroll run with its payslips and the month's AGI.
@@ -216,7 +216,7 @@ async def list_payroll_runs(
 
 
 @router.post("/runs", response_model=dict, status_code=status.HTTP_201_CREATED)
-async def create_payroll_run(
+def create_payroll_run(
     request: PayrollRunRequest,
     actor: str = Depends(get_current_actor),
 ):
@@ -239,7 +239,7 @@ async def create_payroll_run(
 
 
 @router.post("/runs/book", response_model=dict, status_code=status.HTTP_201_CREATED)
-async def create_and_book_payroll_run(
+def create_and_book_payroll_run(
     request: PayrollRunRequest,
     actor: str = Depends(get_human_actor),
 ):
@@ -266,13 +266,13 @@ async def create_and_book_payroll_run(
 
 
 @router.get("/auto-booking", response_model=dict)
-async def get_auto_booking():
+def get_auto_booking():
     """Whether the salaries are created and booked on the payment day."""
     return PayrollAutoService().status()
 
 
 @router.put("/auto-booking", response_model=dict)
-async def set_auto_booking(
+def set_auto_booking(
     request: AutoBookingRequest,
     actor: str = Depends(get_human_actor),
 ):
@@ -282,7 +282,7 @@ async def set_auto_booking(
 
 
 @router.post("/runs/{payroll_run_id}/generate", response_model=dict)
-async def generate_payslips(
+def generate_payslips(
     payroll_run_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -296,7 +296,7 @@ async def generate_payslips(
 
 
 @router.get("/runs/{payroll_run_id}/validate", response_model=dict)
-async def validate_payroll_run(payroll_run_id: str):
+def validate_payroll_run(payroll_run_id: str):
     try:
         service = PayrollService()
         return _validation_to_dict(service.validate_payroll_run(payroll_run_id))
@@ -305,7 +305,7 @@ async def validate_payroll_run(payroll_run_id: str):
 
 
 @router.delete("/runs/{payroll_run_id}", response_model=dict)
-async def delete_payroll_run(
+def delete_payroll_run(
     payroll_run_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -318,7 +318,7 @@ async def delete_payroll_run(
 
 
 @router.get("/runs/{payroll_run_id}/payslips", response_model=dict)
-async def list_payslips(payroll_run_id: str):
+def list_payslips(payroll_run_id: str):
     service = PayrollService()
     return {
         "payslips": [
@@ -328,7 +328,7 @@ async def list_payslips(payroll_run_id: str):
 
 
 @router.get("/payslips/{payslip_id}", response_model=dict)
-async def get_payslip(payslip_id: str):
+def get_payslip(payslip_id: str):
     service = PayrollService()
     payslip = service.payslips.get(payslip_id)
     if not payslip:
@@ -339,7 +339,7 @@ async def get_payslip(payslip_id: str):
 
 
 @router.post("/payslips/{payslip_id}/mark-sent", response_model=dict)
-async def mark_payslip_sent(
+def mark_payslip_sent(
     payslip_id: str,
     actor: str = Depends(get_current_actor),
 ):
@@ -351,7 +351,7 @@ async def mark_payslip_sent(
 
 
 @router.post("/payslips/{payslip_id}/book", response_model=dict)
-async def book_payslip(
+def book_payslip(
     payslip_id: str,
     request: BookPayslipRequest,
     actor: str = Depends(get_human_actor),
@@ -372,7 +372,7 @@ async def book_payslip(
 
 
 @router.get("/payslips/{payslip_id}/pdf")
-async def get_payslip_pdf(payslip_id: str):
+def get_payslip_pdf(payslip_id: str):
     """The payslip's stored PDF, byte for byte (migration 050). Never
     renders: `409 pdf_not_stored` with `export_url` for a payslip whose PDF
     is not stored yet."""
@@ -400,7 +400,7 @@ async def get_payslip_pdf(payslip_id: str):
 
 
 @router.get("/payslips/{payslip_id}/voucher-candidates", response_model=dict)
-async def payslip_voucher_candidates(payslip_id: str):
+def payslip_voucher_candidates(payslip_id: str):
     """Posted vouchers the payslip can be attached to as underlag: the one
     it booked, or for an unbooked payslip the ones that book its amounts."""
     try:
@@ -421,7 +421,7 @@ async def payslip_voucher_candidates(payslip_id: str):
 
 
 @router.post("/payslips/{payslip_id}/attach", response_model=dict)
-async def attach_payslip(
+def attach_payslip(
     payslip_id: str,
     request: AttachPayslipRequest,
     actor: str = Depends(get_human_actor),
@@ -440,7 +440,7 @@ async def attach_payslip(
 
 
 @router.get("/agi/{year}/{month}", response_model=dict)
-async def get_agi(year: int, month: int):
+def get_agi(year: int, month: int):
     try:
         return _agi_to_dict(PayrollService().get_agi(year, month))
     except ValidationError as exc:

@@ -71,9 +71,16 @@ _FAMILY_SQL = (
     " OR ({v}.correction_of = vouchers.id AND {v}.status = 'posted'))"
 )
 # The voucher's net on account `{account}` after its posted corrections.
+#
+# `CROSS JOIN` is SQLite's way to fix the join order, and these fragments
+# use it on purpose: start from the family (by `id` and
+# `idx_vouchers_correction_of`, migration 063), then read its rows by
+# voucher. Left to itself the planner started from the rows *by account*,
+# and every voucher with a 1930 row then walked every 1930 row in the
+# ledger -- a list of a year took over a second.
 _FAMILY_NET_SQL = (
-    "(SELECT SUM(fn_r.debit - fn_r.credit) FROM voucher_rows fn_r"
-    " JOIN vouchers fn_v ON fn_v.id = fn_r.voucher_id"
+    "(SELECT SUM(fn_r.debit - fn_r.credit) FROM vouchers fn_v"
+    " CROSS JOIN voucher_rows fn_r ON fn_r.voucher_id = fn_v.id"
     f" WHERE {_FAMILY_SQL.format(v='fn_v')}"
     " AND fn_r.account_code = {account})"
 )
@@ -97,14 +104,16 @@ CANCELLED_SQL = (
 # voucher's posted corrections: an account a correction took off the voucher
 # (net zero) needs no statement, and a transaction linked to the correction
 # counts for the voucher it corrects.
+# The family comes first in each join, as in `_FAMILY_NET_SQL`.
 _UNCOVERED_STATEMENT_ROWS_SQL = (
-    "FROM voucher_rows st_r JOIN vouchers st_v ON st_v.id = st_r.voucher_id"
+    "FROM vouchers st_v CROSS JOIN voucher_rows st_r ON st_r.voucher_id = st_v.id"
     f" WHERE {_FAMILY_SQL.format(v='st_v')}"
     " AND (st_r.debit > 0 OR st_r.credit > 0)"
     f" AND {_statement_account_sql('st_r.account_code')}"
     f" AND {_FAMILY_NET_SQL.format(account='st_r.account_code')} != 0"
-    " AND (SELECT SUM(st_bt.amount) FROM current_voucher_bank_transactions st_vbt"
-    " JOIN vouchers st_lv ON st_lv.id = st_vbt.voucher_id"
+    " AND (SELECT SUM(st_bt.amount) FROM vouchers st_lv"
+    " CROSS JOIN current_voucher_bank_transactions st_vbt"
+    " ON st_vbt.voucher_id = st_lv.id"
     " JOIN bank_transactions st_bt ON st_bt.id = st_vbt.bank_transaction_id"
     " JOIN bank_connections st_bc ON st_bc.id = st_bt.bank_connection_id"
     f" WHERE {_FAMILY_SQL.format(v='st_lv')}"

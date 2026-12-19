@@ -702,7 +702,7 @@ async def test_status_endpoint_reports_last_scan_and_counts(
     scanner.scan_once()
     _drop(dropzone_dir, "Kvitton/väntar.pdf", PDF_BYTES + b" waiting")
 
-    status = await get_dropzone_status(actor="api")
+    status = get_dropzone_status(actor="api")
 
     assert status["enabled"] is True
     assert status["dropzone_dir"] == str(dropzone_dir)
@@ -723,7 +723,7 @@ async def test_status_endpoint_reports_disabled_by_default(
     monkeypatch.setattr(settings, "dropzone_enabled", False)
     monkeypatch.setattr(dropzone_module, "_scanner", DropzoneScanner(quiet_seconds=0))
 
-    status = await get_dropzone_status(actor="api")
+    status = get_dropzone_status(actor="api")
 
     assert status["enabled"] is False
     assert status["last_scan_at"] is None

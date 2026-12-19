@@ -24,7 +24,7 @@ overview_service = OverviewService()
 
 
 @router.get("", response_model=OverviewResponse)
-async def get_overview(
+def get_overview(
     fiscal_year_id: Optional[str] = Query(
         None,
         description=(

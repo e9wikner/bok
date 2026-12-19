@@ -93,7 +93,7 @@ def get_bearer_token(authorization: Optional[str] = Header(None)) -> str:
 
 
 @router.post("/login", response_model=LoginResponse)
-async def login(body: LoginRequest):
+def login(body: LoginRequest):
     """Authenticate and receive a JWT access token."""
     svc = AuthService()
     token = svc.login(body.username, body.password)
@@ -106,13 +106,13 @@ async def login(body: LoginRequest):
 
 
 @router.post("/logout")
-async def logout():
+def logout():
     """Logout endpoint. JWT is stateless so just return 200 OK."""
     return {"message": "Logged out successfully"}
 
 
 @router.get("/me", response_model=MeResponse)
-async def get_me(token: str = Depends(get_bearer_token)):
+def get_me(token: str = Depends(get_bearer_token)):
     """Return the currently authenticated user's profile."""
     svc = AuthService()
     return svc.get_me(token)
@@ -124,14 +124,14 @@ async def get_me(token: str = Depends(get_bearer_token)):
 
 
 @router.get("/passkey/config")
-async def passkey_config():
+def passkey_config():
     """Whether the server takes passkeys, so the login page knows whether to
     offer one."""
     return {"enabled": enabled()}
 
 
 @router.post("/passkey/login/options")
-async def passkey_login_options():
+def passkey_login_options():
     """Start a passkey login: a challenge for `navigator.credentials.get`."""
     try:
         return PasskeyService().login_options()
@@ -140,7 +140,7 @@ async def passkey_login_options():
 
 
 @router.post("/passkey/login/verify", response_model=LoginResponse)
-async def passkey_login_verify(body: PasskeyLoginVerify):
+def passkey_login_verify(body: PasskeyLoginVerify):
     """Finish a passkey login. Gives the same JWT as the password login."""
     try:
         token = PasskeyService().login(
@@ -155,7 +155,7 @@ async def passkey_login_verify(body: PasskeyLoginVerify):
 
 
 @passkey_router.post("/passkey/register/options")
-async def passkey_register_options(actor: str = Depends(get_human_actor)):
+def passkey_register_options(actor: str = Depends(get_human_actor)):
     """Start registering a passkey for the logged-in human."""
     try:
         return PasskeyService().registration_options(username=actor)
@@ -164,7 +164,7 @@ async def passkey_register_options(actor: str = Depends(get_human_actor)):
 
 
 @passkey_router.post("/passkey/register/verify", status_code=status.HTTP_201_CREATED)
-async def passkey_register_verify(
+def passkey_register_verify(
     body: PasskeyRegisterVerify, actor: str = Depends(get_human_actor)
 ):
     """Finish registering: stores the passkey's public key."""
@@ -181,13 +181,13 @@ async def passkey_register_verify(
 
 
 @passkey_router.get("/passkeys")
-async def list_passkeys(actor: str = Depends(get_human_actor)):
+def list_passkeys(actor: str = Depends(get_human_actor)):
     """The passkeys that can log in (not the revoked ones)."""
     return {"enabled": enabled(), "passkeys": PasskeyService.list_active()}
 
 
 @passkey_router.post("/passkeys/{passkey_id}/revoke")
-async def revoke_passkey(passkey_id: str, actor: str = Depends(get_human_actor)):
+def revoke_passkey(passkey_id: str, actor: str = Depends(get_human_actor)):
     """Remove a passkey. The row stays; a revocation row ends it."""
     try:
         passkey = PasskeyService().revoke(passkey_id, revoked_by=actor)
