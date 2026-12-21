@@ -298,21 +298,30 @@ const EJ_FAKTURERAD = new Set(["draft", "cancelled"]);
 
 /**
  * Årets fakturering: BokAI:s utfärdade fakturor och de bokförda utanför,
- * fakturerat, betalt, obetalt och förfallet, inklusive moms.
+ * fakturerat, betalt, obetalt och förfallet, exklusive moms. Momsen står
+ * för sig i Fakturerats metarad. Det obetalda av en delbetald faktura räknas
+ * om till exklusive moms i fakturans egen proportion.
  */
 export function faktureringSummering(lista: Fakturalista): VySektionData | null {
   const fakturor = lista.invoices.filter((f) => !EJ_FAKTURERAD.has(f.status));
   const utanfor = lista.ledger_invoices ?? [];
   if (fakturor.length + utanfor.length === 0) return null;
   const summa = (tal: number[]) => tal.reduce((a, b) => a + b, 0);
+  /** Ett belopp inkl. moms ur en faktura, räknat till exkl. moms. */
+  const exkl = (belopp: number, inkl: number, moms: number) =>
+    inkl === 0 ? belopp : Math.round((belopp * (inkl - moms)) / inkl);
 
-  const fakturerat = summa([...fakturor, ...utanfor].map((f) => f.amount_inc_vat));
-  const moms = summa([...fakturor.map((f) => f.vat_amount ?? 0), ...utanfor.map((f) => f.vat_amount)]);
+  const alla = [...fakturor.map((f) => ({ inkl: f.amount_inc_vat, moms: f.vat_amount ?? 0 })), ...utanfor.map((f) => ({ inkl: f.amount_inc_vat, moms: f.vat_amount }))];
+  const fakturerat = summa(alla.map((f) => f.inkl - f.moms));
+  const moms = summa(alla.map((f) => f.moms));
   const obetalda = [
     ...fakturor
       .filter((f) => f.remaining_amount > 0)
-      .map((f) => ({ belopp: f.remaining_amount, forfallen: f.is_overdue })),
-    ...utanfor.filter((f) => !f.paid).map((f) => ({ belopp: f.amount_inc_vat, forfallen: false })),
+      .map((f) => ({
+        belopp: exkl(f.remaining_amount, f.amount_inc_vat, f.vat_amount ?? 0),
+        forfallen: f.is_overdue,
+      })),
+    ...utanfor.filter((f) => !f.paid).map((f) => ({ belopp: f.amount_inc_vat - f.vat_amount, forfallen: false })),
   ];
   const obetalt = summa(obetalda.map((o) => o.belopp));
   const forfallna = obetalda.filter((o) => o.forfallen);
@@ -322,8 +331,8 @@ export function faktureringSummering(lista: Fakturalista): VySektionData | null 
   const rader: VyRadData[] = [
     {
       id: "summering:fakturerat",
-      titel: "Fakturerat",
-      meta: [antal(fakturor.length + utanfor.length), moms > 0 ? `varav moms ${formatBeloppHela(moms)}` : null]
+      titel: "Fakturerat exkl. moms",
+      meta: [antal(fakturor.length + utanfor.length), moms > 0 ? `moms ${formatBeloppHela(moms)} därtill` : null]
         .filter(Boolean)
         .join(" · "),
       hoger: formatBeloppHela(fakturerat),

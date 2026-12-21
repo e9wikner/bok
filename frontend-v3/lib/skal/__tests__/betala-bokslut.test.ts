@@ -183,7 +183,7 @@ describe("faktureringVy", () => {
 describe("Summering", () => {
   const tal = (s: string) => s.replace(/\s/g, "");
 
-  it("Fakturering summerar fakturerat, betalt, obetalt och förfallet, utan utkast och makulerade", () => {
+  it("Fakturering summerar fakturerat, betalt, obetalt och förfallet exkl. moms, utan utkast och makulerade", () => {
     const vy = faktureringVy({
       total: 5,
       invoices: [
@@ -209,12 +209,12 @@ describe("Summering", () => {
     });
     const summering = vy.sektioner.find((s) => s.titel === "Summering")!;
     expect(summering.rader.map((r) => [r.titel, tal(r.hoger)])).toEqual([
-      ["Fakturerat", "18750"],
-      ["Betalt", "6750"],
-      ["Obetalt", "12000"],
-      ["Varav förfallet", "1000"],
+      ["Fakturerat exkl. moms", "15000"],
+      ["Betalt", "5400"],
+      ["Obetalt", "9600"],
+      ["Varav förfallet", "800"],
     ]);
-    expect(tal(summering.rader[0].meta!)).toBe("4fakturor·varavmoms3750");
+    expect(tal(summering.rader[0].meta!)).toBe("4fakturor·moms3750därtill");
     expect(summering.rader[2].meta).toBe("3 fakturor");
   });
 
