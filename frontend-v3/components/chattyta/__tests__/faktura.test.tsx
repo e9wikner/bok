@@ -133,7 +133,7 @@ describe("FakturaForslag (testfall 34)", () => {
     expect(screen.getByText("Er referens: Anna Berg")).toBeInTheDocument();
     expect(screen.getByText("24 h")).toBeInTheDocument();
     expect(screen.getByText("Att betala senast 2026-07-12")).toBeInTheDocument();
-    expect(screen.getByText(/PDF:en laddar du ner och skickar själv/)).toBeInTheDocument();
+    expect(screen.getByText(/Sedan skickar du den från Fakturor/)).toBeInTheDocument();
     expect(screen.getAllByTestId("faktura-summa")).toHaveLength(3);
   });
 
@@ -323,25 +323,28 @@ describe("Vyn Fakturering (testfall 37)", () => {
     },
   ];
 
-  it("förslaget bara i Väntar på dig, utkast utan kort i Utkast, ersatta inte alls", () => {
+  it("förslaget och utkastet utan kort i Att utfärda, ersatta inte alls", () => {
     const vy = faktureringVy(lista, {
       utkast,
       forslag: [rad({ draft_id: "d-1" }), rad({ draft_id: "d-3", status: "superseded", replaced_by: "d-1" })],
       beslut: [],
       utfardanden: [],
     });
-    expect(vy.sektioner.map((s) => s.titel)).toEqual(["Väntar på dig", "Utkast"]);
+    expect(vy.sektioner.map((s) => s.titel)).toEqual(["Att utfärda"]);
     expect(vy.sektioner[0].rader[0]).toMatchObject({
       titel: "Ateljé Vind AB",
       meta: "förslag 1045 · fakturadatum 2026-06-12",
       variant: "vantar",
     });
-    expect(vy.sektioner[1].rader.map((r) => r.titel)).toEqual(["Gammal Sida AB"]);
-    expect(vy.status).toBe("1 väntar på dig");
-    expect(vy.fot).toMatch(/Du utfärdar den/);
+    expect(vy.sektioner[0].rader[1]).toMatchObject({
+      titel: "Gammal Sida AB",
+      meta: "utkast utan nummer · fakturadatum 2026-06-01",
+    });
+    expect(vy.status).toBe("2 att utfärda");
+    expect(vy.fot).toMatch(/Utfärda den/);
   });
 
-  it("den optimistiska raden: utfärdas… och sedan ny i Obetalda", () => {
+  it("den optimistiska raden: utfärdas… och sedan ny i Att skicka", () => {
     const forslag = [rad({ draft_id: "d-1" })];
     const pagar = faktureringVy(lista, {
       utkast,
@@ -355,8 +358,9 @@ describe("Vyn Fakturering (testfall 37)", () => {
         },
       ],
     });
-    expect(pagar.sektioner.map((s) => s.titel)).toEqual(["Obetalda", "Utkast"]);
-    expect(pagar.sektioner[0].rader[0]).toMatchObject({ meta: "1045 · utfärdas…", variant: "pagaende" });
+    expect(pagar.sektioner.map((s) => s.titel)).toEqual(["Att utfärda", "Att skicka"]);
+    expect(pagar.sektioner[0].rader.map((r) => r.titel)).toEqual(["Gammal Sida AB"]);
+    expect(pagar.sektioner[1].rader[0]).toMatchObject({ meta: "1045 · utfärdas…", variant: "pagaende" });
 
     const klar = faktureringVy(lista, {
       utkast,
@@ -372,10 +376,49 @@ describe("Vyn Fakturering (testfall 37)", () => {
         },
       ],
     });
-    expect(klar.sektioner[0].rader[0]).toMatchObject({
-      meta: "1045 · utfärdad 10:43 · förfaller 2026-07-12",
+    expect(klar.sektioner[1].rader[0]).toMatchObject({
+      meta: "1045 · utfärdad 10:43 · inte skickad",
       variant: "ny",
     });
+  });
+
+  it("när servern listar den nya fakturan står den riktiga raden, med länkar, som ny", () => {
+    const faktura = {
+      id: "i-1",
+      invoice_number: "1045",
+      customer_name: "Ateljé Vind AB",
+      invoice_date: "2026-06-12",
+      due_date: "2026-07-12",
+      amount_inc_vat: 3450000,
+      remaining_amount: 3450000,
+      status: "sent",
+      is_overdue: false,
+      issued_at: "2026-06-12T10:43:00",
+      pdf_url: "/api/v1/invoices/i-1/pdf",
+      sent_on: null,
+      email: { to: "a@b.se", subject: "Faktura 1045", body: "Hej" },
+    };
+    const vy = faktureringVy(
+      { total: 1, invoices: [faktura] },
+      {
+        utkast: [],
+        forslag: [],
+        beslut: [],
+        utfardanden: [
+          {
+            draftId: "d-1",
+            lage: "utfardad",
+            invoiceId: "i-1",
+            klockslag: "10:43",
+            forslag: { kund: "Ateljé Vind AB", nummer: "1045", belopp: 3450000, forfaller: "2026-07-12" },
+          },
+        ],
+      }
+    );
+    const rader = vy.sektioner.find((s) => s.titel === "Att skicka")!.rader;
+    expect(rader).toHaveLength(1);
+    expect(rader[0]).toMatchObject({ id: "i-1", variant: "ny" });
+    expect(rader[0].skicka?.pdfUrl).toBe("/api/v1/invoices/i-1/pdf");
   });
 
   it("ett förslag med felkod står i fel-läget", () => {

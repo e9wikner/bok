@@ -62,7 +62,7 @@ const harFiler = (dt: DataTransfer | null): boolean =>
  * mening om vad som ska faktureras.
  */
 const FALTETIKETTER: Readonly<Record<string, string>> = {
-  Fakturering: "Beskriv vad som ska faktureras",
+  Fakturering: "Fråga agenten, eller be den förbereda en faktura",
 };
 
 export const ChattFalt = forwardRef<

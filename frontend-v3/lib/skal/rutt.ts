@@ -34,6 +34,10 @@ export function lasPosition(
   sidaParam?: string | null,
   vyParam?: string | null
 ): Position {
+  // Kunder och artiklar låg under Inställningar; de står nu i Fakturor.
+  if (sidaParam === "installningar" && vyParam === "kunder") {
+    return { sida: "betala", vy: vyMedSlug("betala", "fakturor") ?? forstaVyn("betala") };
+  }
   const sida: Sidnyckel = arSidnyckel(sidaParam) ? sidaParam : "bocker";
   const vy = vyMedSlug(sida, vyParam) ?? forstaVyn(sida);
   return { sida, vy };

@@ -1,5 +1,5 @@
 /**
- * Kunder och artiklar (modul `skal`, vyn `installningar.kunder`).
+ * Kunder och artiklar (modul `skal`, i vyn Fakturor).
  *
  * Registren fakturorna skrivs ur: kunden med adress och betalningsvillkor,
  * artikeln med pris, moms och intäktskonto. Agenten läser dem
@@ -7,6 +7,7 @@
  * gamla /invoices/customers- och /invoices/articles-sidorna.
  */
 
+import { useQuery } from "@tanstack/react-query";
 import apiClient from "@/lib/api";
 import { FAKTUROR_NYCKEL } from "@/lib/chattyta/api";
 import type { VyLage } from "@/lib/skal/vydata";
@@ -58,6 +59,14 @@ export const kunderApi = {
     const { data } = await apiClient.post<Artikel>("/api/v1/articles", a);
     return data;
   },
+  andraKund: async (id: string, k: Omit<Kund, "id">): Promise<Kund> => {
+    const { data } = await apiClient.put<Kund>(`/api/v1/customers/${encodeURIComponent(id)}`, k);
+    return data;
+  },
+  andraArtikel: async (id: string, a: Omit<Artikel, "id">): Promise<Artikel> => {
+    const { data } = await apiClient.put<Artikel>(`/api/v1/articles/${encodeURIComponent(id)}`, a);
+    return data;
+  },
 };
 
 /** "556000-0001 · 30 dagar · faktura@x.se". */
@@ -92,4 +101,13 @@ export function kunderStatus(
   const k = kunder.length === 1 ? "1 kund" : `${kunder.length} kunder`;
   const a = artiklar.length === 1 ? "1 artikel" : `${artiklar.length} artiklar`;
   return { text: `${k} · ${a}`, lage: "normal" };
+}
+
+/** Registren, under fakturornas nyckel. Delas av formuläret och listorna i Fakturor. */
+export function useKunder() {
+  return useQuery({ queryKey: KUNDER_NYCKEL, queryFn: kunderApi.kunder, staleTime: 60 * 1000 });
+}
+
+export function useArtiklar() {
+  return useQuery({ queryKey: ARTIKLAR_NYCKEL, queryFn: kunderApi.artiklar, staleTime: 60 * 1000 });
 }

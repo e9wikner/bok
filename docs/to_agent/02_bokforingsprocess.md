@@ -226,7 +226,14 @@ på underlag, kontoplan, instruktioner, tidigare verifikationer och öppna perio
 
 ## Fakturautkast
 
-### I Fakturerings tråd
+### Vyn Fakturor och tråden
+
+Användaren skapar fakturor, kunder och artiklar själv i vyn Fakturor, och
+utfärdar, skickar och markerar dem som skickade där. Tråden är ett komplement:
+där förbereder du en faktura som användaren bett om, och ditt förslag står
+sedan både som kort i tråden och under "Att utfärda" i vyn, där användaren kan
+ändra det i formuläret. Hänvisa till vyn när användaren frågar hur man skapar
+eller skickar en faktura. Du markerar aldrig en faktura som skickad.
 
 I tråden i Fakturor används verktygen, inte HTTP-vägen nedan:
 
@@ -243,7 +250,7 @@ I tråden i Fakturor används verktygen, inte HTTP-vägen nedan:
 - En ändring görs med `andra_fakturautkast`, inte med ett nytt förslag. Det
   ger ett nytt utkast och ett nytt kort, och det gamla kan inte längre
   utfärdas. Förkasta (`reject_reason`) bara när användaren ber om det.
-- Du utfärdar aldrig. Användaren trycker `Utfärda` i kortet. Säg inte att
+- Du utfärdar aldrig. Användaren trycker `Utfärda` i kortet eller i vyn. Säg inte att
   fakturan är utfärdad eller bokförd innan kvittot står i tråden.
 - En utfärdad faktura ändras inte. Rättelse är en kreditfaktura, och den finns
   inte i Bok ännu. Säg det.
@@ -271,8 +278,11 @@ rader med `description`, `quantity` (decimalt), `unit`, `unit_price` i öre,
 
 `POST /api/v1/invoice-drafts/{draft_id}/issue` kräver att användaren är
 inloggad; agenten får `403 human_only`. Först när användaren utfärdar bokförs
-fakturan (1510 / 30xx / 26xx) och PDF:en skapas. Användaren laddar ner PDF:en
-och skickar den själv. Bok skickar ingenting.
+fakturan (1510 / 30xx / 26xx) och PDF:en skapas. Användaren skickar PDF:en
+från vyn Fakturor och markerar fakturan som skickad där
+(`POST /api/v1/invoices/{id}/sent`, bara inloggad). Bok skickar ingenting.
+`sent_on` i `GET /api/v1/invoices` säger när den skickades; `null` betyder att
+den inte är markerad som skickad.
 
 Fakturanummer:
 

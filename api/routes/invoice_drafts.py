@@ -118,6 +118,14 @@ def list_invoice_drafts(
     return {"drafts": [_draft_to_list_item(draft) for draft in drafts]}
 
 
+@router.get("/next-number", response_model=dict)
+def next_invoice_number():
+    """The number the form in Fakturor fills in: the one after the most
+    recently issued invoice, past the numbers of open drafts. Unique only
+    when issued (`409 number_taken`)."""
+    return {"invoice_number": InvoiceDraftService().suggest_number()}
+
+
 @router.get("/{draft_id}", response_model=dict)
 def get_invoice_draft(draft_id: str):
     try:
@@ -247,6 +255,61 @@ def reject_invoice_draft(
         raise _change_error(exc)
 
 
+@router.post("/{draft_id}/replace", response_model=dict)
+def replace_invoice_draft(
+    draft_id: str,
+    request: UpdateInvoiceDraftRequest,
+    actor: str = Depends(get_human_actor),
+):
+    """Save the form in Fakturor over a draft. A draft of one's own is
+    updated in place, as `PUT`. A pending proposal in Fakturering's thread is
+    never edited in place: a new draft and card replace it there, as the
+    agent's `andra_fakturautkast` does, and `draft_id` in the answer is the
+    new one.
+
+    Logged-in users only; the API key gets `403 human_only` (the agent
+    changes its proposals with `andra_fakturautkast`).
+    """
+    from services.invoice_proposal import InvoiceProposalService
+
+    proposals = InvoiceProposalService()
+    try:
+        if not proposals.is_pending(draft_id):
+            return update_invoice_draft(draft_id, request, actor)
+        fields = {
+            "customer_id": request.customer_id,
+            "customer_name": request.customer_name,
+            "customer_org_number": request.customer_org_number,
+            "customer_email": request.customer_email,
+            "invoice_date": request.invoice_date,
+            "due_date": request.due_date,
+            "reference": request.reference,
+            "rows_data": [row.model_dump() for row in request.rows],
+            **_draft_fields(request),
+        }
+        result = proposals.replace_from_view(draft_id, fields=fields, actor=actor)
+    except ValidationError as exc:
+        raise _change_error(exc)
+    return _draft_to_dict(InvoiceDraftService().get_draft(result["draft_id"]))
+
+
+@router.post("/{draft_id}/discard", response_model=dict)
+def discard_invoice_draft(draft_id: str, actor: str = Depends(get_human_actor)):
+    """`ta bort` in Fakturor: the draft rejected, never deleted. A pending
+    proposal is rejected in its thread too. Logged-in users only."""
+    from services.invoice_proposal import InvoiceProposalService
+
+    proposals = InvoiceProposalService()
+    try:
+        if proposals.is_pending(draft_id):
+            proposals.discard_from_view(draft_id, actor=actor)
+        else:
+            InvoiceDraftService().reject(draft_id, actor=actor)
+    except ValidationError as exc:
+        raise _change_error(exc)
+    return _draft_to_dict(InvoiceDraftService().get_draft(draft_id))
+
+
 def _change_error(exc: ValidationError) -> HTTPException:
     """A refused PUT or reject. `draft_in_thread` is a conflict with the
     pending card in the thread and carries
@@ -289,6 +352,10 @@ def _draft_to_list_item(draft) -> dict:
         "vat_amount": draft.vat_amount,
         "amount_inc_vat": draft.amount_inc_vat,
         "agent_confidence": draft.agent_confidence,
+        # Fakturor shows them on the draft's row.
+        "agent_warnings": (
+            draft.agent_warnings.splitlines() if draft.agent_warnings else []
+        ),
         "approved_invoice_id": draft.approved_invoice_id,
         "approved_voucher_id": draft.approved_voucher_id,
         "pdf_url": _pdf_url(draft),

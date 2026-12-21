@@ -27,6 +27,8 @@ describe("fallback i URL:en (testfall 4)", () => {
   it("kända parametrar respekteras", () => {
     expect(lasPosition("bokslut", "atgarder").vy.key).toBe("bokslut.atgarder");
     expect(lasPosition("installningar", "kontoplan").vy.key).toBe("installningar.kontoplan");
+    // Kunder och artiklar flyttade till Fakturor: den gamla länken landar där.
+    expect(lasPosition("installningar", "kunder")).toMatchObject({ sida: "betala", vy: { key: "betala.fakturering" } });
   });
 
   it("en adress till en vy som flyttat eller gått upp i en annan landar på sidans första vy", () => {

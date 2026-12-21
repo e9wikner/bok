@@ -100,6 +100,8 @@ export const HANDLING: Record<string, string> = {
   statement_linked: "kopplad till kontoutdrag",
   statement_unlinked: "bortkopplad från kontoutdrag",
   underlag_waived: "godkänd utan underlag",
+  invoice_marked_sent: "markerad skickad",
+  invoice_sent_undone: "skickad ångrad",
   underlag_waiver_revoked: "godkännande utan underlag återkallat",
   passkey_registered: "registrerad",
   passkey_revoked: "borttagen",

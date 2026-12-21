@@ -33,7 +33,6 @@ import { PASSKEYS_NYCKEL, passkeyApi, passkeyStatus } from "@/lib/passkey";
 import { granskningApi, granskningStatus, rapporterNyckel } from "@/lib/skal/granskning";
 import { instruktionNyckel, instruktionStatus, instruktionerApi } from "@/lib/skal/instruktioner";
 import { KONTOPLAN_NYCKEL, kontoplanApi, kontoplanStatus } from "@/lib/skal/kontoplan";
-import { ARTIKLAR_NYCKEL, KUNDER_NYCKEL, kunderApi, kunderStatus } from "@/lib/skal/kunder";
 import { REVISIONSLOGG_NYCKEL, revisionsloggApi, revisionsloggStatus } from "@/lib/skal/revisionslogg";
 import { AGENTKOSTNAD_NYCKEL, agentkostnadApi, agentkostnadStatus } from "@/lib/skal/agentkostnad";
 import { MODELL_NYCKEL, modellApi, modellStatus } from "@/lib/skal/modell";
@@ -189,19 +188,6 @@ export function useVyer(
   const bokforingsregler = useQuery({
     queryKey: instruktionNyckel("accounting"),
     queryFn: () => instruktionerApi.hamta("accounting"),
-    enabled: installningar,
-    staleTime: 60 * 1000,
-  });
-  // Kunderna och artiklarna; samma nycklar som `KunderVy`.
-  const kunder = useQuery({
-    queryKey: KUNDER_NYCKEL,
-    queryFn: kunderApi.kunder,
-    enabled: installningar,
-    staleTime: 60 * 1000,
-  });
-  const artiklar = useQuery({
-    queryKey: ARTIKLAR_NYCKEL,
-    queryFn: kunderApi.artiklar,
     enabled: installningar,
     staleTime: 60 * 1000,
   });
@@ -444,7 +430,6 @@ export function useVyer(
     "installningar.modell": statusrad(modellStatus(modell.data, modell.isError)),
     "installningar.foretaget": statusrad(foretagetStatus(foretaget.data, foretaget.isError)),
     "installningar.inloggning": statusrad(passkeyStatus(passkeys.data, passkeys.isError)),
-    "installningar.kunder": statusrad(kunderStatus(kunder.data, artiklar.data, kunder.isError || artiklar.isError)),
     // Vyn visar själv statusen för den del som står framme (`InstruktionerVy`).
     "installningar.instruktioner": statusrad(instruktionStatus(bokforingsregler.data, bokforingsregler.isError)),
     // Anställda har sin egen komponent (`AnstalldaVy`); här bara statusraden.

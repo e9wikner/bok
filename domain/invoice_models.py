@@ -119,3 +119,16 @@ class Payment:
     notes: Optional[str] = None
     created_at: datetime = field(default_factory=datetime.now)
     created_by: str = "system"
+
+
+@dataclass
+class InvoiceSending:
+    """A human's marking that an issued invoice was sent (migration 064)."""
+
+    id: str
+    invoice_id: str
+    sent_on: date
+    marked_by: str
+    marked_at: datetime
+    revoked_at: Optional[datetime] = None
+    revoked_by: Optional[str] = None

@@ -52,7 +52,6 @@ export type Dropzonevy = "bocker.dropzone";
  * hör till (`trad`). Servern känner inte nycklarna.
  *
  * - Företaget: företagets uppgifter och det som står på fakturan.
- * - Kunder och artiklar: registren fakturorna skrivs ur.
  * - Anställda: lön, skatt och avgift, och där månadens lönebesked skapas.
  * - Kontoplan, och SRU-kopplingen (vilket INK2R-fält varje konto summeras till).
  * - Instruktioner: företagets regler till agenten, för bokföringen och för
@@ -64,7 +63,6 @@ export type Dropzonevy = "bocker.dropzone";
  */
 export type Installningsvy =
   | "installningar.foretaget"
-  | "installningar.kunder"
   | "installningar.anstallda"
   | "installningar.kontoplan"
   | "installningar.sru"
@@ -142,7 +140,6 @@ export const SIDOR: readonly Sida[] = Object.freeze([
     titel: "Inställningar",
     vyer: Object.freeze([
       vy("installningar", "foretaget", "Företaget", "betala.fakturering"),
-      vy("installningar", "kunder", "Kunder och artiklar", "betala.fakturering"),
       vy("installningar", "anstallda", "Anställda", "betala.loner"),
       vy("installningar", "kontoplan", "Kontoplan", "bocker.verifikationer"),
       vy("installningar", "sru", "SRU-koppling", "bokslut.rapporter"),

@@ -179,7 +179,7 @@ def invoice_draft_body(
     consequence = (
         f"Utfärdas och bokförs i ett steg · {_accounts_phrase(codes)} · "
         f"period {period_name(period)} öppen\n"
-        "PDF:en laddar du ner och skickar själv"
+        "Sedan skickar du den från Fakturor"
     )
 
     return {
@@ -366,6 +366,68 @@ class InvoiceProposalService:
                 idempotency_key=idempotency_key,
             ),
         )
+
+    # -- Fakturor: a human changes or removes a pending proposal ----------
+
+    def replace_from_view(
+        self, draft_id: str, *, fields: Dict[str, Any], actor: str
+    ) -> dict:
+        """The form in Fakturor saved over a pending proposal. The draft is
+        not edited in place (the card shows what `Utfärda` issues): as with
+        `andra_fakturautkast`, a new draft and card replace it in the thread.
+        *fields* are `create_draft`'s keyword arguments, `rows_data` included.
+        """
+        thread, proposal = self._pending_thread(draft_id)
+        changes = dict(fields)
+        rows = changes.pop("rows_data", None)
+        return self._change(
+            thread,
+            draft_id=draft_id,
+            changes=changes,
+            rows=rows,
+            footnote="Ändrad i Fakturor.",
+            decision_id=proposal.decision_id,
+            reject_reason=None,
+            actor=actor,
+            idempotency=IdempotencyService(),
+            idempotency_key=None,
+        )
+
+    def discard_from_view(self, draft_id: str, *, actor: str) -> dict:
+        """`ta bort` in Fakturor on a pending proposal: rejected, as the
+        agent's `reject_reason` would."""
+        thread, proposal = self._pending_thread(draft_id)
+        return self._change(
+            thread,
+            draft_id=draft_id,
+            changes={},
+            rows=None,
+            footnote=None,
+            decision_id=proposal.decision_id,
+            reject_reason="Borttaget i Fakturor",
+            actor=actor,
+            idempotency=IdempotencyService(),
+            idempotency_key=None,
+        )
+
+    @staticmethod
+    def is_pending(draft_id: str) -> bool:
+        proposal = InvoiceProposalRepository.get(draft_id)
+        return proposal is not None and proposal.status == "pending"
+
+    @staticmethod
+    def _pending_thread(draft_id: str) -> Tuple[Thread, InvoiceProposal]:
+        proposal = InvoiceProposalRepository.get(draft_id)
+        if proposal is None or proposal.status != "pending":
+            raise ValidationError(
+                "draft_not_pending",
+                "The draft is not a pending proposal in a thread",
+                f"draft_id={draft_id}",
+            )
+        thread = ThreadRepository.get(proposal.thread_id)
+        if thread is None:
+            raise ValidationError("thread_not_found", "The proposal's thread is gone")
+        return thread, proposal
 
     # -- the issue's hooks ------------------------------------------------
 

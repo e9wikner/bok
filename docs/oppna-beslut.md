@@ -135,7 +135,10 @@ Det här är kontroller, inte beslut. De kräver en människa, och den första e
 
 ## Fakturering
 
-F0 och F1 är byggda.
+F0, F1 och F2 är byggda. Sedan F2 bär vyn Fakturor hela flödet: människan skapar fakturor,
+kunder och artiklar i vyn (formuläret sparar bara utkast), utfärdar, skickar PDF:en själv och
+markerar fakturan som skickad. Agenten förbereder i tråden; dess förslag står också under
+Att utfärda och kan ändras i formuläret, som då ersätter förslaget i tråden.
 
 ### F1: frågor som står öppna
 
@@ -153,11 +156,9 @@ F0 och F1 är byggda.
 
 F2–F4 är ramar och specas en i taget innan de byggs.
 
-- **F2 Utskickad.** Människan markerar fakturan som skickad, med datum, för påminnelser. Ingen
-  e-post från Bok. Triggern i migration 038 låser `sent_at` på en utfärdad faktura, och
-  `sent_at` lämnas `NULL` vid utfärdandet. F2 lägger därför markeringen i en egen
-  append-only-tabell, där en felaktig markering ångras med en ny rad, som
-  `voucher_intake_unlinks`.
+- **F2 Utskickad** är byggd (migration 064, `services/invoice_sending.py`). Öppet: om Bok ska
+  kunna mejla fakturan själv, och om `invoices.status = 'sent'` vid utfärdandet ska byta namn,
+  eftersom den inte betyder att något skickats (`sent_on` gör det).
 - **F3 Inbetalningar.** Bankhändelser matchas mot öppna fakturor. En säker träff bokförs som
   1930/1510, annars blir det ett beslutskort.
 - **F4 Kreditfaktura, påminnelse och dröjsmålsränta.** Kreditfakturor och påminnelsefakturor
@@ -204,14 +205,14 @@ Beteendet är inte ändrat. Det här är iakttagelser.
 - **De gamla sidorna** är borta (november 2026), liksom flaggan `NEXT_PUBLIC_SKAL` och den gamla
   sidomenyn. Det som fanns bara där har vyer i skalet, under Inställningar: Företaget, Kunder och
   artiklar, Anställda, Kontoplan, SRU-koppling, Instruktioner och Revisionslogg. Lönebeskeden står
-  i Löner och årsredovisningens uppgifter på Bokslutets översikt, där också SIE4-filen laddas ner. Formulär för att skriva en verifikation
-  eller faktura för hand följer inte med: agenten lägger fram utkastet och en människa postar
-  eller utfärdar det.
-- **Fakturering** är skrivvy sedan F1. En faktura skrivs genom att en inloggad människa utfärdar
-  ett utkast (`POST /invoice-drafts/{id}/issue`), som agenten lägger fram i tråden; ett eget
-  formulär för en ny faktura finns inte längre. En betalning registreras från fakturans rad och
-  bokförs mot 1510 i betalningsdagens period. Kunder och artiklar läggs upp under Kunder och
-  artiklar. **Löner** skriver i skalet på samma sätt. De
+  i Löner och årsredovisningens uppgifter på Bokslutets översikt, där också SIE4-filen laddas ner. Ett formulär för att skriva en verifikation
+  för hand följer inte med: agenten lägger fram utkastet och en människa postar det. Fakturor
+  skrivs däremot i ett formulär i Fakturor (F2), och Kunder och artiklar står där i stället för
+  under Inställningar.
+- **Fakturering** är skrivvy sedan F1. En faktura blir till när en inloggad människa utfärdar
+  ett utkast (`POST /invoice-drafts/{id}/issue`): ett eget ur formuläret i Fakturor, eller ett
+  som agenten lagt fram i tråden. En betalning registreras från fakturans rad och bokförs mot
+  1510 i betalningsdagens period. Kunder och artiklar läggs upp och ändras i Fakturor. **Löner** skriver i skalet på samma sätt. De
   sätts upp under Anställda eller i samtalet med agenten, som har `registrera_anstalld`, `satt_lon`
   och `skapa_lonekorning` (bara i en tråd). Agenten lägger fram bokföringen av ett lönebesked
   som ett beslutskort (`foresla_lonebokforing`), och en inloggad människa bokför med ett tryck.

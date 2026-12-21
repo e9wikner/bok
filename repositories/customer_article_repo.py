@@ -56,6 +56,38 @@ class CustomerRepository:
         )
 
     @staticmethod
+    def update(
+        customer_id: str,
+        *,
+        name: str,
+        org_number: Optional[str],
+        email: Optional[str],
+        address: Optional[str],
+        payment_terms_days: int,
+        contact_person: Optional[str],
+    ) -> None:
+        """A register row, not räkenskapsinformation: an issued invoice keeps
+        the details it was issued with (`invoices.customer_*`)."""
+        db.execute(
+            """
+            UPDATE customers SET name = ?, org_number = ?, email = ?, address = ?,
+                payment_terms_days = ?, contact_person = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                name,
+                org_number,
+                email,
+                address,
+                payment_terms_days,
+                contact_person,
+                datetime.now(),
+                customer_id,
+            ),
+        )
+        db.commit()
+
+    @staticmethod
     def get(customer_id: str) -> Optional[Customer]:
         row = db.execute(
             "SELECT * FROM customers WHERE id = ?", (customer_id,)
@@ -151,6 +183,37 @@ class ArticleRepository:
             created_at=now,
             updated_at=now,
         )
+
+    @staticmethod
+    def update(
+        article_id: str,
+        *,
+        article_number: str,
+        name: str,
+        unit: str,
+        unit_price: int,
+        vat_code: str,
+        revenue_account: str,
+    ) -> None:
+        """A register row: an issued invoice keeps its own rows."""
+        db.execute(
+            """
+            UPDATE articles SET article_number = ?, name = ?, unit = ?,
+                unit_price = ?, vat_code = ?, revenue_account = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                article_number,
+                name,
+                unit,
+                unit_price,
+                vat_code,
+                revenue_account,
+                datetime.now(),
+                article_id,
+            ),
+        )
+        db.commit()
 
     @staticmethod
     def get(article_id: str) -> Optional[Article]:

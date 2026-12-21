@@ -434,6 +434,14 @@ class InvoiceRepository:
         return [r["invoice_number"] for r in rows]
 
     @staticmethod
+    def all_numbers() -> List[str]:
+        """Every invoice number in use, for the next-number suggestion."""
+        rows = db.execute(
+            "SELECT invoice_number FROM invoices WHERE invoice_number IS NOT NULL"
+        ).fetchall()
+        return [str(r["invoice_number"]) for r in rows]
+
+    @staticmethod
     def last_by_customer_names(names: List[str]) -> dict:
         """`{customer_name: (invoice_number, invoice_date)}` for each name's
         latest invoice, in one query (`las_kunder`'s `last_invoice`)."""

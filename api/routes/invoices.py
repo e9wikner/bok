@@ -7,12 +7,19 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from api.deps import get_current_actor, get_fiscal_year_filter
+from api.deps import get_current_actor, get_fiscal_year_filter, get_human_actor
 from domain.invoice_validation import ValidationError as InvoiceValidationError
 from domain.invoice_validation import quantity_from_centi
 from domain.models import FiscalYear
 from domain.validation import ValidationError
+from repositories.company_info_repo import CompanyInfoRepository
+from repositories.invoice_sending_repo import InvoiceSendingRepository
 from services.invoice import InvoiceService
+from services.invoice_sending import (
+    InvoiceSendingError,
+    InvoiceSendingService,
+    email_for,
+)
 from services.ledger_bookings import LedgerBookingService
 
 router = APIRouter(prefix="/api/v1/invoices", tags=["invoices"])
@@ -57,6 +64,9 @@ def list_invoices(
         date_to=fiscal_year.end_date if fiscal_year else None,
     )
 
+    sent_on = InvoiceSendingRepository.current_sent_on(i.id for i in page_invoices)
+    company = CompanyInfoRepository.get_all()
+
     return {
         "total": total,
         "limit": limit,
@@ -64,7 +74,12 @@ def list_invoices(
         "summary": summary,
         "page_total": page_total,
         "invoices": [
-            _invoice_to_list_item(inv, service.payments.list_for_invoice(inv.id))
+            _invoice_to_list_item(
+                inv,
+                service.payments.list_for_invoice(inv.id),
+                sent_on=sent_on.get(inv.id),
+                company=company,
+            )
             for inv in page_invoices
         ],
         "ledger_invoices": ledger_invoices,
@@ -84,7 +99,9 @@ def _invoice_summary(invoices) -> dict:
     }
 
 
-def _invoice_to_list_item(inv, payments: list) -> dict:
+def _invoice_to_list_item(
+    inv, payments: list, *, sent_on: Optional[date], company: dict
+) -> dict:
     return {
         "id": inv.id,
         "invoice_number": inv.invoice_number,
@@ -112,6 +129,17 @@ def _invoice_to_list_item(inv, payments: list) -> dict:
         # invoice, and the paid row the one that booked the payment.
         "voucher_id": inv.voucher_id,
         "payment_voucher_ids": [p.voucher_id for p in payments if p.voucher_id],
+        **_sending_fields(inv, sent_on, company),
+    }
+
+
+def _sending_fields(inv, sent_on: Optional[date], company: dict) -> dict:
+    """F2: the day a human marked the invoice as sent (`None` until then),
+    and the e-mail to send it with. Only an issued invoice has either."""
+    issued = inv.issued_at is not None
+    return {
+        "sent_on": sent_on if issued else None,
+        "email": email_for(inv, company) if issued else None,
     }
 
 
@@ -179,7 +207,54 @@ def get_invoice(invoice_id: str):
         "customer_reference": invoice.customer_reference,
         "payment_terms_days": invoice.payment_terms_days,
         "source_draft_id": invoice.source_draft_id,
+        **_sending_fields(
+            invoice,
+            InvoiceSendingRepository.current_sent_on([invoice.id]).get(invoice.id),
+            CompanyInfoRepository.get_all(),
+        ),
     }
+
+
+class MarkSentRequest(BaseModel):
+    sent_on: date = Field(..., description="The day the invoice went out")
+
+
+def _sending_error(e: InvoiceSendingError) -> HTTPException:
+    return HTTPException(
+        status_code=e.status, detail={"error": e.message, "code": e.code}
+    )
+
+
+@router.post("/{invoice_id}/sent", response_model=dict)
+def mark_invoice_sent(
+    invoice_id: str,
+    request: MarkSentRequest,
+    actor: str = Depends(get_human_actor),
+):
+    """Mark an issued invoice as sent (F2). Bok sends nothing itself.
+
+    Only a logged-in human; the API key gets `403 human_only`. The same day
+    again is a replay; another day is `409 already_marked_sent` (undo first).
+    `409 invoice_not_issued`, `422 sent_before_invoice_date`,
+    `422 sent_in_future`."""
+    try:
+        sending = InvoiceSendingService().mark_sent(
+            invoice_id, sent_on=request.sent_on, actor=actor
+        )
+    except InvoiceSendingError as e:
+        raise _sending_error(e)
+    return {"invoice_id": invoice_id, "sent_on": sending.sent_on}
+
+
+@router.post("/{invoice_id}/sent/undo", response_model=dict)
+def undo_invoice_sent(invoice_id: str, actor: str = Depends(get_human_actor)):
+    """Undo the invoice's sent marking. The marking row stays, with a
+    revocation row (migration 064). Undoing when there is none is a no-op."""
+    try:
+        InvoiceSendingService().undo(invoice_id, actor=actor)
+    except InvoiceSendingError as e:
+        raise _sending_error(e)
+    return {"invoice_id": invoice_id, "sent_on": None}
 
 
 @router.get("/{invoice_id}/pdf")

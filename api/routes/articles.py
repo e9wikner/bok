@@ -40,6 +40,17 @@ def create_article(
     return _article_to_dict(article)
 
 
+@router.put("/{article_id}", response_model=dict)
+def update_article(
+    article_id: str,
+    request: CreateArticleRequest,
+    actor: str = Depends(get_current_actor),
+):
+    """Change an article in the register. Issued invoices keep their rows."""
+    article = ArticleService().update_article(article_id, **request.model_dump())
+    return _article_to_dict(article)
+
+
 def _article_to_dict(article) -> dict:
     return {
         "id": article.id,

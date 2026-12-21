@@ -198,6 +198,9 @@ function UtfardadEtikett({
         {delar.join(" · ")}
       </span>
       {pdf && <PdfKnapp pdfUrl={pdf} />}
+      <span data-testid="skicka-fran-fakturor" className="text-[13px] text-bok-text-dampad">
+        Skicka den från Fakturor, under Att skicka.
+      </span>
     </>
   );
 }

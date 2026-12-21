@@ -1,5 +1,6 @@
-"""Service for agent-created invoice drafts."""
+"""Service for invoice drafts: the agent's and those written in Fakturor."""
 
+import re
 from datetime import date, timedelta
 from typing import Dict, List, Optional
 
@@ -48,7 +49,43 @@ def _refuse_in_thread(draft) -> None:
         )
 
 
+_NUMBER_TAIL_RE = re.compile(r"^(.*?)(\d+)$")
+
+OPEN_DRAFT_STATUSES = ("draft", "needs_review")
+
+
+def next_invoice_number(latest: List[str], taken: List[str]) -> str:
+    """The number after the most recently issued one: its digit tail plus
+    one, same prefix and width, past every number in *taken* (invoices and
+    open drafts). `"1"` when there is none to follow."""
+    used = {n.strip() for n in taken if n}
+    base = next((n for n in latest if n and _NUMBER_TAIL_RE.match(n.strip())), None)
+    if base is None:
+        prefix, width, value = "", 1, 0
+    else:
+        match = _NUMBER_TAIL_RE.match(base.strip())
+        assert match is not None
+        prefix, digits = match.group(1), match.group(2)
+        width, value = len(digits), int(digits)
+    while True:
+        value += 1
+        candidate = f"{prefix}{value:0{width}d}"
+        if candidate not in used:
+            return candidate
+
+
 class InvoiceDraftService:
+    def suggest_number(self) -> str:
+        """The number the form in Fakturor fills in (`GET next-number`)."""
+        from repositories.invoice_repo import InvoiceRepository
+
+        taken = InvoiceRepository.all_numbers() + [
+            d.invoice_number
+            for d in self.drafts.list_all()
+            if d.status in OPEN_DRAFT_STATUSES and d.invoice_number
+        ]
+        return next_invoice_number(InvoiceRepository.latest_numbers(20), taken)
+
     def __init__(self):
         self.drafts = InvoiceDraftRepository()
         self.audit = AuditRepository()

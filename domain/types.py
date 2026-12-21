@@ -57,6 +57,8 @@ class AuditAction(str, Enum):
     REVIEW_TOKEN_REVOKED = "review_token_revoked"
     PASSKEY_REGISTERED = "passkey_registered"
     PASSKEY_REVOKED = "passkey_revoked"
+    INVOICE_MARKED_SENT = "invoice_marked_sent"
+    INVOICE_SENT_UNDONE = "invoice_sent_undone"
 
 
 class IntakeStatus(str, Enum):

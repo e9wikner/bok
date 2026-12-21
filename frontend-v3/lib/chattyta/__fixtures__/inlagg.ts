@@ -213,7 +213,7 @@ export const FIXTUR_FAKTURA_DRAFT: RaInlagg = {
     ],
     footnote: "Timmarna ur ditt meddelande · villkor som faktura 1044",
     consequence:
-      "Utfärdas och bokförs i ett steg · 1510 mot 3011 och 2610 · period juni 2026 öppen\nPDF:en laddar du ner och skickar själv",
+      "Utfärdas och bokförs i ett steg · 1510 mot 3011 och 2610 · period juni 2026 öppen\nSedan skickar du den från Fakturor",
     decision_id: null,
   },
   traces: null,

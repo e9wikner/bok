@@ -100,6 +100,17 @@ set. The PDF is räkenskapsinformation: it is linked to the voucher as underlag
 and served byte for byte (`GET /api/v1/invoices/{id}/pdf`), never re-rendered.
 A wrong invoice is corrected with a credit note.
 
+The view Fakturor carries the whole flow (F2): a logged-in human writes an
+invoice draft in a form there, issues it, sends the stored PDF themselves and
+marks it sent. Bok sends no e-mail. The marking is append-only (migration 064,
+`services/invoice_sending.py`): `invoice_sendings` and
+`invoice_sending_revocations` refuse UPDATE/DELETE, at most one current marking
+per issued invoice, undone by a revocation row. `POST /invoices/{id}/sent` and
+`/sent/undo` are `human_only`. `invoices.status = 'sent'` is set at issuing and
+does not mean sent; read `sent_on` in `GET /invoices`. The form saved over a
+pending proposal (`POST /invoice-drafts/{id}/replace`, `human_only`) replaces it
+in the thread as `andra_fakturautkast` does; `discard` rejects it.
+
 In a thread, an invoice draft is proposed as a card (`foresla_faktura`,
 `services/invoice_proposal.py`, migration 039). The draft behind a pending card
 is never edited in place: `andra_fakturautkast` creates a new draft that

@@ -1,16 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { KunderVy } from "@/components/skal/KunderVy";
+import { FakturaKontext } from "@/components/skal/FakturaKontext";
+import { FakturaAtgarder, FakturaRegisterLista } from "@/components/skal/FakturaRegister";
 import { artikelMeta, kronorTillOre, kundMeta, kunderStatus } from "@/lib/skal/kunder";
 import { allaVyer } from "@/lib/skal/vyer";
 
-/** Kunder och artiklar i skalet: registren fakturorna skrivs ur. */
+/** Kunder och artiklar i Fakturor: registren fakturorna skrivs ur. */
 
 const get = vi.fn();
 const post = vi.fn();
+const put = vi.fn();
 vi.mock("@/lib/api", () => ({
-  default: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) },
+  default: {
+    get: (...a: unknown[]) => get(...a),
+    post: (...a: unknown[]) => post(...a),
+    put: (...a: unknown[]) => put(...a),
+  },
 }));
 
 const KUND = {
@@ -38,7 +44,10 @@ function visa() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <KunderVy titel="Kunder och artiklar" variant="desktop" />
+      <FakturaKontext>
+        <FakturaAtgarder />
+        <FakturaRegisterLista />
+      </FakturaKontext>
     </QueryClientProvider>
   );
 }
@@ -46,11 +55,13 @@ function visa() {
 beforeEach(() => {
   get.mockReset();
   post.mockReset().mockResolvedValue({ data: {} });
+  put.mockReset().mockResolvedValue({ data: {} });
 });
 
 describe("kartan", () => {
-  it("Kunder och artiklar är en vy på Betala som chattar i Fakturerings tråd", () => {
-    expect(allaVyer().find((v) => v.key === "installningar.kunder")).toMatchObject({ trad: "betala.fakturering" });
+  it("Kunder och artiklar är ingen egen vy längre: de står i Fakturor", () => {
+    expect(allaVyer().map((v) => v.key as string)).not.toContain("installningar.kunder");
+    expect(allaVyer().find((v) => v.key === "betala.fakturering")).toBeDefined();
   });
 });
 
@@ -99,5 +110,21 @@ describe("vyn", () => {
     fireEvent.click(screen.getByRole("button", { name: "Spara artikel" }));
     expect(await screen.findByText(/Priset är ett belopp/)).toBeInTheDocument();
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it("ändrar en kund på plats", async () => {
+    visa();
+    fireEvent.click(await screen.findByRole("button", { name: "Ändra QRTECH Aktiebolag" }));
+    fireEvent.change(screen.getByLabelText("E-post för fakturor"), { target: { value: "ny@qrtech.example" } });
+    fireEvent.click(screen.getByRole("button", { name: "Spara kund" }));
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith("/api/v1/customers/c1", {
+        name: "QRTECH Aktiebolag",
+        org_number: "556000-0001",
+        email: "ny@qrtech.example",
+        address: "Box 100",
+        payment_terms_days: 30,
+      })
+    );
   });
 });

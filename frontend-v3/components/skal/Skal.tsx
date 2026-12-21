@@ -13,7 +13,8 @@ import { InloggningVy } from "@/components/skal/InloggningVy";
 import { GranskningVy } from "@/components/skal/GranskningVy";
 import { InstruktionerVy } from "@/components/skal/InstruktionerVy";
 import { KontoplanVy } from "@/components/skal/KontoplanVy";
-import { KunderVy } from "@/components/skal/KunderVy";
+import { FakturaKontext } from "@/components/skal/FakturaKontext";
+import { FakturaAtgarder, FakturaRegisterLista } from "@/components/skal/FakturaRegister";
 import { LonebeskedLista } from "@/components/skal/LonebeskedVy";
 import { RevisionsloggVy } from "@/components/skal/RevisionsloggVy";
 import { AgentKostnadVy } from "@/components/skal/AgentKostnadVy";
@@ -218,6 +219,7 @@ export function Skal() {
     // `text-bok-text`: allt utan egen textfärg ärver skalets, inte shadcn-
     // temats `--foreground` (#59). Mörkt läge byter värdena på `--bok-*`.
     <BeslutFokusProvider>
+    <FakturaKontext>
     <DetaljProvider value={detalj}>
     <div className="flex h-screen h-dvh min-h-0 flex-col overflow-hidden bg-bok-app text-bok-text">
       <Header
@@ -302,8 +304,6 @@ export function Skal() {
             <AgentKostnadVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.modell" ? (
             <ModellVy titel={vy.titel} variant={variant} />
-          ) : vy.key === "installningar.kunder" ? (
-            <KunderVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.inloggning" ? (
             <InloggningVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.foretaget" ? (
@@ -312,7 +312,16 @@ export function Skal() {
             <AnstalldaVy titel={vy.titel} variant={variant} onGaTill={gaTillVy} />
           ) : null;
           // Löner bär årets lönebesked att skicka under sina rader.
-          const under = vy.key === "betala.loner" && ar ? <LonebeskedLista arId={ar.id} /> : undefined;
+          // Fakturor: åtgärdsraden och formulären överst, kunderna och
+          // artiklarna sist.
+          const fakturor = vy.key === "betala.fakturering";
+          const under =
+            vy.key === "betala.loner" && ar ? (
+              <LonebeskedLista arId={ar.id} />
+            ) : fakturor ? (
+              <FakturaRegisterLista />
+            ) : undefined;
+          const over = fakturor ? <FakturaAtgarder /> : undefined;
           if (bred) {
             // Vyn äger ytan bredvid sidonavigeringen; chatten är en bubbla
             // (`ChattBubbla`) nere till höger. Kolumnen fyller bredden upp
@@ -331,6 +340,7 @@ export function Skal() {
                       laddar={laddar}
                       sok={vy.key === "bocker.verifikationer" ? sok : undefined}
                       under={under}
+                      over={over}
                     />
                   )}
                 </div>
@@ -351,6 +361,7 @@ export function Skal() {
                   variant="mobil"
                   sok={vy.key === "bocker.verifikationer" ? sok : undefined}
                   under={under}
+                  over={over}
                 />
               )}
             </div>
@@ -368,6 +379,7 @@ export function Skal() {
       />
     </div>
     </DetaljProvider>
+    </FakturaKontext>
     </BeslutFokusProvider>
   );
 }

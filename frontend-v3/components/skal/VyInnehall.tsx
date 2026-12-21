@@ -21,6 +21,7 @@ export function VyInnehall({
   tillbaka,
   sok,
   under,
+  over,
   atgard,
 }: {
   /** En vy, eller detaljlagret (`Detalj.tsx`) som bara har en titel. */
@@ -42,6 +43,8 @@ export function VyInnehall({
   };
   /** Vyns egna delar under raderna, före fottexten (Löners lönebesked). */
   under?: ReactNode;
+  /** Vyns egna delar före raderna (Fakturors åtgärdsrad och formulär). */
+  over?: ReactNode;
   /** En åtgärd under fottexten, t.ex. `Kasta utkast` i detaljlagret. */
   atgard?: ReactNode;
 }) {
@@ -108,6 +111,8 @@ export function VyInnehall({
           </div>
         )}
 
+        {over}
+
         {laddar ? (
           <div className="pt-5">
             <VyRadSkelett />
@@ -145,6 +150,9 @@ export function VyInnehall({
                   kopplaLonebesked={rad.kopplaLonebesked}
                   bokforLon={rad.bokforLon}
                   betalning={rad.betalning}
+                  utkast={rad.utkast}
+                  skicka={rad.skicka}
+                  pdf={rad.pdf}
                   beslut={rad.beslut}
                   fraga={rad.fraga}
                   underlagsval={rad.underlagsval}

@@ -6,6 +6,7 @@
  */
 
 import type { BeslutSvar, UtanUnderlag } from "@/lib/chattyta/api";
+import type { UtfardandeForslag } from "@/lib/chattyta/utfardanden";
 import type { RadMal } from "@/lib/skal/detalj";
 import type { LasData } from "@/lib/skal/las";
 
@@ -76,6 +77,35 @@ export interface VyRadData {
    * bokförs mot 1510 i betalningsdagens period. `kvar` i öre.
    */
   betalning?: { invoiceId: string; kvar: number };
+  /**
+   * Ett fakturautkast att utfärda (Fakturor): `utfärda` (ett tryck, en
+   * inloggad människa), `ändra` (formuläret, ifyllt), `ta bort`, och för
+   * agentens förslag `visa i chatten` (`postId`).
+   */
+  utkast?: {
+    draftId: string;
+    /** Ögonblicksbilden till den optimistiska raden. */
+    forslag: UtfardandeForslag;
+    postId?: string;
+    /** `last_error_code` ur förslagets rad. */
+    serverFel?: string | null;
+  };
+  /**
+   * En utfärdad faktura (F2): `pdf`, `skriv e-post` och `markera skickad`,
+   * eller `ångra skickad` när `skickad` finns. Bok skickar ingenting själv.
+   */
+  skicka?: {
+    invoiceId: string;
+    pdfUrl: string | null;
+    filnamn: string;
+    epost: { to: string | null; subject: string; body: string } | null;
+    /** `sent_on`, eller `null`. */
+    skickad: string | null;
+    /** Tidigaste skickadag. */
+    fakturadatum: string;
+  };
+  /** Den sparade PDF:en, som länken `pdf` (en betald faktura). */
+  pdf?: string;
   /** Ett öppet beslut: titeln är en knapp som tar upp det i chatten (`BeslutFokus`). */
   beslut?: BeslutSvar;
   /**

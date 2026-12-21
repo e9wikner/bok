@@ -25,6 +25,72 @@ const faktura = (over: Partial<Faktura>): Faktura => ({
 });
 
 describe("faktureringVy", () => {
+  const issued = {
+    id: "f1",
+    invoice_number: "2026-1",
+    customer_name: "QRTECH",
+    invoice_date: "2026-07-31",
+    due_date: "2026-08-30",
+    amount_inc_vat: 125000,
+    remaining_amount: 125000,
+    status: "sent",
+    is_overdue: false,
+    issued_at: "2026-07-31T10:00:00",
+    pdf_url: "/api/v1/invoices/f1/pdf",
+    sent_on: null,
+    email: { to: "a@b.se", subject: "Faktura 2026-1", body: "Hej" },
+  };
+
+  it("en utfärdad faktura som inte är skickad står i Att skicka, med pdf och e-post", () => {
+    const vy = faktureringVy({ total: 1, invoices: [issued] });
+    expect(vy.sektioner.map((s) => s.titel)).toEqual(["Att skicka", "Summering"]);
+    const rad = vy.sektioner[0].rader[0];
+    expect(rad.meta).toContain("inte skickad");
+    expect(rad.skicka).toMatchObject({ invoiceId: "f1", pdfUrl: "/api/v1/invoices/f1/pdf", skickad: null, filnamn: "Faktura-2026-1.pdf" });
+    expect(vy.status).toBe("1 att skicka");
+  });
+
+  it("en skickad faktura står i Obetalda, med skickad-dagen och ångra", () => {
+    const vy = faktureringVy({ total: 1, invoices: [{ ...issued, sent_on: "2026-08-01" }] });
+    expect(vy.sektioner.map((s) => s.titel)).toEqual(["Obetalda", "Summering"]);
+    const rad = vy.sektioner[0].rader[0];
+    expect(rad.meta).toBe("2026-1 · skickad 2026-08-01 · förfaller 2026-08-30");
+    expect(rad.skicka?.skickad).toBe("2026-08-01");
+    expect(rad.betalning).toEqual({ invoiceId: "f1", kvar: 125000 });
+    expect(vy.status).toBe("1 obetald");
+  });
+
+  it("en betald faktura har bara pdf", () => {
+    const vy = faktureringVy({ total: 1, invoices: [{ ...issued, status: "paid", remaining_amount: 0, sent_on: "2026-08-01" }] });
+    const rad = vy.sektioner.find((s) => s.titel === "Senast betalda")!.rader[0];
+    expect(rad.pdf).toBe("/api/v1/invoices/f1/pdf");
+    expect(rad.skicka).toBeUndefined();
+  });
+
+  it("agentens förslag och egna utkast står i Att utfärda, med utfärda-data", () => {
+    const vy = faktureringVy(
+      { total: 0, invoices: [] },
+      {
+        utkast: [
+          { id: "d1", invoice_number: "2026-2", customer_name: "QRTECH", invoice_date: "2026-08-01", due_date: "2026-08-31", status: "needs_review", amount_inc_vat: 5000, agent_warnings: ["möjlig dubblett av 2026-1"] },
+          { id: "d2", invoice_number: "2026-3", customer_name: "Acme", invoice_date: "2026-08-02", due_date: "2026-09-01", status: "draft", amount_inc_vat: 7000 },
+        ],
+        forslag: [
+          { kind: "invoice", draft_id: "d1", post_id: "p1", decision_id: null, correction_of: null, status: "pending", replaced_by: null, posted_at: null, voucher: null, last_error_code: null, created_at: "2026-08-01" },
+        ],
+        beslut: [],
+        utfardanden: [],
+      }
+    );
+    expect(vy.sektioner.map((s) => s.titel)).toEqual(["Att utfärda"]);
+    const [forslag, eget] = vy.sektioner[0].rader;
+    expect(forslag.meta).toBe("förslag 2026-2 · fakturadatum 2026-08-01 · obs: möjlig dubblett av 2026-1");
+    expect(forslag.utkast).toMatchObject({ draftId: "d1", postId: "p1", forslag: { kund: "QRTECH", nummer: "2026-2", belopp: 5000 } });
+    expect(eget.meta).toBe("utkast 2026-3 · fakturadatum 2026-08-02");
+    expect(eget.utkast?.postId).toBeUndefined();
+    expect(vy.status).toBe("2 att utfärda");
+  });
+
   it("är tom utan fakturor, utan sektioner", () => {
     const vy = faktureringVy({ total: 0, invoices: [] });
     expect(vy.lage).toBe("tomt");
@@ -40,8 +106,8 @@ describe("faktureringVy", () => {
         faktura({ id: "c", status: "paid", remaining_amount: 0 }),
       ],
     });
-    expect(vy.sektioner.map((s) => s.titel)).toEqual(["Summering", "Obetalda", "Utkast", "Senast betalda"]);
-    expect(vy.sektioner[1].rader[0].variant).toBe("fel");
+    expect(vy.sektioner.map((s) => s.titel)).toEqual(["Obetalda", "Summering", "Utkast", "Senast betalda"]);
+    expect(vy.sektioner[0].rader[0].variant).toBe("fel");
     expect(vy.status).toBe("1 förfallen");
     expect(vy.lage).toBe("vantar");
   });

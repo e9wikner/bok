@@ -41,6 +41,18 @@ def create_customer(
     return _customer_to_dict(customer)
 
 
+@router.put("/{customer_id}", response_model=dict)
+def update_customer(
+    customer_id: str,
+    request: CreateCustomerRequest,
+    actor: str = Depends(get_current_actor),
+):
+    """Change a customer in the register. Issued invoices keep the details
+    they were issued with."""
+    customer = CustomerService().update_customer(customer_id, **request.model_dump())
+    return _customer_to_dict(customer)
+
+
 def _customer_to_dict(customer) -> dict:
     return {
         "id": customer.id,

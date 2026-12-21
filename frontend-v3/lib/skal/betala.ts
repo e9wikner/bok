@@ -11,7 +11,7 @@
 
 import apiClient from "@/lib/api";
 import type { BeslutSvar, ForslagStatusSvar } from "@/lib/chattyta/api";
-import type { Utfardande } from "@/lib/chattyta/utfardanden";
+import type { Utfardande, UtfardandeForslag } from "@/lib/chattyta/utfardanden";
 import { formatBeloppHela } from "@/lib/skal/format";
 import type { VyData, VyRadData, VySektionData } from "@/lib/skal/vydata";
 
@@ -33,6 +33,20 @@ export interface Faktura {
   voucher_id?: string | null;
   /** Betalningarnas verifikationer, nyast först. */
   payment_voucher_ids?: string[];
+  /** Utfärdad i Bok (F0); `null` för en äldre faktura. */
+  issued_at?: string | null;
+  /** Den sparade PDF:en; `null` för en faktura från före F0. */
+  pdf_url?: string | null;
+  /** Dagen en människa markerade fakturan som skickad (F2), annars `null`. */
+  sent_on?: string | null;
+  /** E-postmeddelandet att skicka PDF:en med, komponerat av servern. */
+  email?: FakturaEpost | null;
+}
+
+export interface FakturaEpost {
+  to: string | null;
+  subject: string;
+  body: string;
 }
 
 /**
@@ -69,6 +83,8 @@ export interface Fakturautkast {
   due_date: string;
   status: string;
   amount_inc_vat: number;
+  /** Agentens varningar, t.ex. en möjlig dubblett. Valfri i äldre svar. */
+  agent_warnings?: string[];
 }
 
 export interface Fakturautkastlista {
@@ -214,8 +230,8 @@ function fakturarad(f: Faktura): VyRadData {
   let meta: string;
   if (f.status === "draft") meta = `${nummer} · utkast`;
   else if (f.status === "paid") meta = `${nummer} · betald`;
-  else if (forfallen) meta = `${nummer} · förföll ${f.due_date}`;
-  else meta = `${nummer} · förfaller ${f.due_date}`;
+  else if (forfallen) meta = `${nummer}${f.sent_on ? ` · skickad ${f.sent_on}` : ""} · förföll ${f.due_date}`;
+  else meta = `${nummer}${f.sent_on ? ` · skickad ${f.sent_on}` : ""} · förfaller ${f.due_date}`;
   return {
     id: f.id,
     titel: f.customer_name ?? "Okänd kund",
@@ -227,6 +243,9 @@ function fakturarad(f: Faktura): VyRadData {
     mal: f.voucher_id ? { typ: "ver", id: f.voucher_id } : undefined,
     lankar: betalningslankar(f.payment_voucher_ids ?? []),
     betalning: OBETALD.has(f.status) && f.remaining_amount > 0 ? { invoiceId: f.id, kvar: f.remaining_amount } : undefined,
+    // Skickad i Bok: PDF:en, och `ångra skickad` så länge den inte är betald.
+    skicka: f.sent_on && f.status !== "paid" ? skickaData(f) : undefined,
+    pdf: f.pdf_url && !(f.sent_on && f.status !== "paid") ? f.pdf_url : undefined,
   };
 }
 
@@ -329,6 +348,79 @@ export function faktureringSummering(lista: Fakturalista): VySektionData | null 
   return { titel: SUMMERING_RUBRIK, rader };
 }
 
+/** Utfärdad i Bok men inte markerad som skickad: står i Att skicka. */
+function attSkicka(f: Faktura): boolean {
+  return !!f.issued_at && !f.sent_on;
+}
+
+/** `Faktura-2026-1.pdf`. */
+function pdfNamn(nummer: string | number | null): string {
+  return `Faktura-${nummer ?? "utan-nummer"}.pdf`;
+}
+
+function skickaData(f: Faktura): VyRadData["skicka"] {
+  return {
+    invoiceId: f.id,
+    pdfUrl: f.pdf_url ?? null,
+    filnamn: pdfNamn(f.invoice_number),
+    epost: f.email ?? null,
+    skickad: f.sent_on ?? null,
+    fakturadatum: f.invoice_date,
+  };
+}
+
+/** En obetald faktura som inte är skickad: PDF, e-post och `markera skickad`. */
+function attSkickaRad(f: Faktura): VyRadData {
+  const forfallen = f.is_overdue;
+  return {
+    id: f.id,
+    titel: f.customer_name ?? "Okänd kund",
+    meta: `${f.invoice_number ?? "utan nummer"} · utfärdad ${f.issued_at?.slice(0, 10) ?? f.invoice_date} · inte skickad`,
+    hoger: formatBeloppHela(f.remaining_amount),
+    variant: forfallen ? "fel" : "vantar",
+    mal: f.voucher_id ? { typ: "ver", id: f.voucher_id } : undefined,
+    skicka: skickaData(f),
+  };
+}
+
+/** Ett utkast att utfärda: agentens förslag eller ett eget ur formuläret. */
+function utkastRad(
+  u: Fakturautkast | undefined,
+  draftId: string,
+  forslag: ForslagStatusSvar | undefined
+): VyRadData {
+  const nummer = u?.invoice_number ?? "utan nummer";
+  const varningar = u?.agent_warnings ?? [];
+  const meta = forslag?.last_error_code
+    ? "utfärdandet misslyckades · ligger kvar"
+    : [
+        `${forslag ? "förslag" : "utkast"} ${nummer}`,
+        u?.invoice_date ? `fakturadatum ${u.invoice_date}` : null,
+        ...varningar.map((v) => `obs: ${v}`),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+  const snapshot: UtfardandeForslag = {
+    kund: u?.customer_name ?? "Faktura",
+    nummer: u?.invoice_number ?? "",
+    belopp: u?.amount_inc_vat ?? 0,
+    forfaller: u?.due_date ?? "",
+  };
+  return {
+    id: `${forslag ? "forslag" : "utkast"}:${draftId}`,
+    titel: u?.customer_name ?? "Fakturaförslag",
+    meta,
+    hoger: u ? formatBeloppHela(u.amount_inc_vat) : "",
+    variant: forslag?.last_error_code ? "fel" : "vantar",
+    utkast: {
+      draftId,
+      forslag: snapshot,
+      postId: forslag?.post_id,
+      serverFel: forslag?.last_error_code ?? null,
+    },
+  };
+}
+
 export function faktureringVy(lista: Fakturalista, extra?: FaktureringExtra): VyData {
   const nyast = (a: Faktura, b: Faktura) => b.invoice_date.localeCompare(a.invoice_date);
   const utfardanden = extra?.utfardanden ?? [];
@@ -342,8 +434,8 @@ export function faktureringVy(lista: Fakturalista, extra?: FaktureringExtra): Vy
     .slice(0, BETALDA_ANTAL);
   const forfallna = obetalda.filter((f) => f.is_overdue).length;
 
-  // Väntar på dig: väntande fakturaförslag och öppna beslut i vyn. Ett
-  // förslag som utfärdas just nu står inte här utan som raden `utfärdas…`.
+  // Väntar på dig: öppna beslut i vyn som inte är ett fakturaförslag
+  // (bolagsuppgifterna). Förslagen står under Att utfärda.
   const utkastPerId = new Map((extra?.utkast ?? []).map((u) => [u.id, u]));
   const ar = extra?.ar;
   const vantande = (extra?.forslag ?? []).filter(
@@ -355,37 +447,40 @@ export function faktureringVy(lista: Fakturalista, extra?: FaktureringExtra): Vy
   );
   const medForslag = new Set(vantande.map((f) => f.decision_id).filter(Boolean));
   const oppnaBeslut = (extra?.beslut ?? []).filter((b) => b.status === "open" && !medForslag.has(b.id));
-  const vantarRader: VyRadData[] = [
-    ...oppnaBeslut.map(
-      (b): VyRadData => ({
-        id: `beslut:${b.id}`,
-        titel: b.title,
-        meta: "väntar på dig",
-        hoger: b.amount_ore !== null ? formatBeloppHela(b.amount_ore) : "",
-        variant: "vantar",
-        ageDays: b.age_days,
-      })
-    ),
-    ...vantande.map((f): VyRadData => {
-      const u = utkastPerId.get(f.draft_id);
-      const nummer = u?.invoice_number ?? "utan nummer";
-      return {
-        id: `forslag:${f.draft_id}`,
-        titel: u?.customer_name ?? "Fakturaförslag",
-        meta: f.last_error_code
-          ? "utfärdandet misslyckades · ligger kvar"
-          : `förslag ${nummer} · fakturadatum ${u?.invoice_date ?? ""}`.trim(),
-        hoger: u ? formatBeloppHela(u.amount_inc_vat) : "",
-        variant: f.last_error_code ? "fel" : "vantar",
-      };
-    }),
+  const beslutRader: VyRadData[] = oppnaBeslut.map(
+    (b): VyRadData => ({
+      id: `beslut:${b.id}`,
+      titel: b.title,
+      meta: "väntar på dig",
+      hoger: b.amount_ore !== null ? formatBeloppHela(b.amount_ore) : "",
+      variant: "vantar",
+      ageDays: b.age_days,
+    })
+  );
+
+  // Att utfärda: agentens väntande förslag och egna utkast ur formuläret.
+  const pagaendeIds = new Set((extra?.forslag ?? []).filter((f) => f.status === "pending").map((f) => f.draft_id));
+  const egnaUtkast = (extra?.utkast ?? []).filter(
+    (u) => OPPNA_UTKAST.has(u.status) && !pagaendeIds.has(u.id) && !utfardas.has(u.id) && iAret(ar, u.invoice_date)
+  );
+  const attUtfardaRader: VyRadData[] = [
+    ...vantande.map((f) => utkastRad(utkastPerId.get(f.draft_id), f.draft_id, f)),
+    ...egnaUtkast.map((u) => utkastRad(u, u.id, undefined)),
   ];
 
-  // Den optimistiska raden (§10.2): `utfärdas…` grå, sedan `ny` i Obetalda.
-  const utfardadeIds = new Set(
-    utfardanden.flatMap((u) => (u.lage === "utfardad" && u.invoiceId ? [u.invoiceId] : []))
+  // Den optimistiska raden (§10.2): `utfärdas…` grå, sedan `ny` i Att skicka.
+  // När servern redan listar fakturan står den riktiga raden, med sina
+  // länkar, och bär markeringen `ny`.
+  const listade = new Set(lista.invoices.map((f) => f.id));
+  const nyaIds = new Set(
+    utfardanden.flatMap((u) => (u.lage === "utfardad" && u.invoiceId && listade.has(u.invoiceId) ? [u.invoiceId] : []))
   );
-  const optimistiska: VyRadData[] = utfardanden.map((u) =>
+  const utfardadeIds = new Set(
+    utfardanden.flatMap((u) => (u.lage === "utfardad" && u.invoiceId && !nyaIds.has(u.invoiceId) ? [u.invoiceId] : []))
+  );
+  const optimistiska: VyRadData[] = utfardanden
+    .filter((u) => !(u.lage === "utfardad" && u.invoiceId && nyaIds.has(u.invoiceId)))
+    .map((u) =>
     u.lage === "pagaende"
       ? {
           id: `utfardas:${u.draftId}`,
@@ -397,44 +492,34 @@ export function faktureringVy(lista: Fakturalista, extra?: FaktureringExtra): Vy
       : {
           id: u.invoiceId ?? `utfardad:${u.draftId}`,
           titel: u.forslag?.kund ?? "Faktura",
-          meta: `${u.forslag?.nummer ?? ""} · utfärdad ${u.klockslag}${
-            u.forslag?.forfaller ? ` · förfaller ${u.forslag.forfaller}` : ""
-          }`.trim(),
+          meta: `${u.forslag?.nummer ?? ""} · utfärdad ${u.klockslag} · inte skickad`.trim(),
           hoger: u.forslag ? formatBeloppHela(u.forslag.belopp) : "",
           variant: "ny",
         }
   );
 
-  // Utkast utanför tråden: de gamla sidornas, som inte har ett väntande kort.
-  const vantandeIds = new Set((extra?.forslag ?? []).filter((f) => f.status === "pending").map((f) => f.draft_id));
-  const nyaUtkast = (extra?.utkast ?? []).filter(
-    (u) => OPPNA_UTKAST.has(u.status) && !vantandeIds.has(u.id) && iAret(ar, u.invoice_date)
-  );
-
-  const sektioner: VySektionData[] = [];
-  if (vantarRader.length > 0) sektioner.push({ titel: "Väntar på dig", rader: vantarRader });
-  const summering = faktureringSummering(lista);
-  if (summering) sektioner.push(summering);
-  const obetaldaRader = [
+  const efterForfall = (a: Faktura, b: Faktura) => a.due_date.localeCompare(b.due_date);
+  const attSkickaRader = [
     ...optimistiska,
     ...obetalda
-      .filter((f) => !utfardadeIds.has(f.id))
-      .sort((a, b) => a.due_date.localeCompare(b.due_date))
-      .map(fakturarad),
+      .filter((f) => attSkicka(f) && !utfardadeIds.has(f.id))
+      .sort(efterForfall)
+      .map((f) => (nyaIds.has(f.id) ? { ...attSkickaRad(f), variant: "ny" as const } : attSkickaRad(f))),
   ];
+  const obetaldaRader = obetalda
+    .filter((f) => !attSkicka(f) && !utfardadeIds.has(f.id))
+    .sort(efterForfall)
+    .map(fakturarad);
+
+  const sektioner: VySektionData[] = [];
+  if (beslutRader.length > 0) sektioner.push({ titel: "Väntar på dig", rader: beslutRader });
+  if (attUtfardaRader.length > 0) sektioner.push({ titel: ATT_UTFARDA, rader: attUtfardaRader });
+  if (attSkickaRader.length > 0) sektioner.push({ titel: ATT_SKICKA, rader: attSkickaRader });
   if (obetaldaRader.length > 0) sektioner.push({ titel: "Obetalda", rader: obetaldaRader });
-  const utkastRader: VyRadData[] = [
-    ...nyaUtkast.map(
-      (u): VyRadData => ({
-        id: `utkast:${u.id}`,
-        titel: u.customer_name,
-        meta: `utkast ${u.invoice_number ?? "utan nummer"}`,
-        hoger: formatBeloppHela(u.amount_inc_vat),
-      })
-    ),
-    ...gamlaUtkast.sort(nyast).map(fakturarad),
-  ];
-  if (utkastRader.length > 0) sektioner.push({ titel: "Utkast", rader: utkastRader });
+  const summering = faktureringSummering(lista);
+  if (summering) sektioner.push(summering);
+  // Fakturor med status `draft` ur de gamla sidorna, från före F0.
+  if (gamlaUtkast.length > 0) sektioner.push({ titel: "Utkast", rader: gamlaUtkast.sort(nyast).map(fakturarad) });
   if (betalda.length > 0) sektioner.push({ titel: "Senast betalda", rader: betalda.map(fakturarad) });
   // Fakturor från ett annat system, bokförda som verifikationer. Serverns
   // ordning: nyast först.
@@ -443,24 +528,31 @@ export function faktureringVy(lista: Fakturalista, extra?: FaktureringExtra): Vy
   const obetaldaTotalt = obetalda.length + utanfor.filter((f) => !f.paid).length;
   const antal = lista.total + utanfor.length;
 
-  const vantar = vantarRader.length;
+  const vantar = beslutRader.length;
+  const utfarda = attUtfardaRader.length;
+  const skicka = attSkickaRader.filter((r) => r.variant !== "pagaende").length;
   const tomt = sektioner.length === 0;
   return {
-    lage: tomt ? "tomt" : vantar > 0 || forfallna > 0 ? "vantar" : "normal",
+    lage: tomt ? "tomt" : vantar + utfarda + skicka > 0 || forfallna > 0 ? "vantar" : "normal",
     status: tomt
       ? "inga fakturor"
       : vantar > 0
         ? `${vantar} väntar på dig`
-        : forfallna > 0
-          ? `${forfallna} förfallen${forfallna > 1 ? "a" : ""}`
-          : `${obetaldaTotalt} obetald${obetaldaTotalt === 1 ? "" : "a"}`,
+        : utfarda > 0
+          ? `${utfarda} att utfärda`
+          : skicka > 0
+            ? `${skicka} att skicka`
+            : forfallna > 0
+              ? `${forfallna} förfallen${forfallna > 1 ? "a" : ""}`
+              : `${obetaldaTotalt} obetald${obetaldaTotalt === 1 ? "" : "a"}`,
     period: ar ? `${ar.start} – ${ar.end} · ${antal} fakturor` : `${antal} fakturor i systemet`,
     sektioner,
-    fot: extra
-      ? "Beskriv vad som ska faktureras, så lägger agenten fram fakturan. Du utfärdar den, och PDF:en skickar du själv."
-      : "Agenten svarar på frågor om fakturorna. Skicka och kreditera görs tills vidare i den gamla fakturavyn.",
+    fot: "Skapa en faktura här, eller be agenten förbereda den. Utfärda den, skicka PDF:en och markera den som skickad.",
   };
 }
+
+export const ATT_UTFARDA = "Att utfärda";
+export const ATT_SKICKA = "Att skicka";
 
 // ─── Löner ────────────────────────────────────────────────────────────────
 
