@@ -293,8 +293,6 @@ class OverviewService:
         for key, items in by_view.items():
             if len(items) == 1:
                 meta = items[0]["titel"]
-            elif all(k["id"].startswith("ar_ar.") for k in items):
-                meta = f"{len(items)} uppgifter saknas"
             else:
                 meta = f"{len(items)} att åtgärda"
             out.append(ClosingView(key=key, waiting=len(items), meta=meta))

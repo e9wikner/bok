@@ -240,7 +240,10 @@ class BokslutService:
         ib = OpeningBalanceService().balances(fiscal_year_id).get("2099", 0)
         if not ib:
             return 0
-        return -(ib + self._movement(fiscal_year_id, ((2099, 2099), (8999, 8999))))
+        kvar = -(ib + self._movement(fiscal_year_id, ((2099, 2099), (8999, 8999))))
+        # Under 50 öre är det avrundning från ett importerat bokslut, inte ett
+        # resultat att disponera: det blir 0 kr och kan inte bokföras bort.
+        return 0 if abs(kvar) < 50 else kvar
 
     # ── Kontroller ─────────────────────────────────────────────────────────
 
@@ -476,13 +479,19 @@ class BokslutService:
             )
         )
 
-        for m in ar["missing"]:
+        # Uppgifterna fylls i på ett ställe, så de är en rad, inte en per fält.
+        saknas = [m["label"] for m in ar["missing"]]
+        if saknas:
             out.append(
                 _kontroll(
-                    f"ar_{m['key']}",
+                    "ar_uppgifter",
                     bokslut_niva,
-                    "Årsredovisningen saknar en uppgift",
-                    m["label"],
+                    (
+                        "Årsredovisningen saknar en uppgift"
+                        if len(saknas) == 1
+                        else f"Årsredovisningen saknar {len(saknas)} uppgifter"
+                    ),
+                    ", ".join(saknas),
                 )
             )
         for w in ar["warnings"]:
@@ -495,6 +504,21 @@ class BokslutService:
                     INFO,
                     "Räkenskapsåret är inte låst",
                     "Lås året när bokslutet är klart, så att inget nytt bokförs i det.",
+                )
+            )
+
+        if getattr(fy, "locked", False):
+            # Ett låst år är ett avslutat bokslut: inget kan bokföras i det,
+            # så det som avviker är upplysningar, inte något att åtgärda.
+            # Ett fel är fortfarande ett fel.
+            out = [dict(k, niva=INFO) if k["niva"] == VARNING else k for k in out]
+            out.append(
+                _kontroll(
+                    "last",
+                    INFO,
+                    "Räkenskapsåret är låst",
+                    "Bokslutet är avslutat. Avvikelserna nedan visas som "
+                    "upplysningar; inget kan bokföras i året.",
                 )
             )
 
