@@ -472,6 +472,22 @@ class TestDisposition:
         [k] = _kontroll(_importera(sie), "disposition")
         assert k["niva"] == "ok"
 
+    def test_oren_kvar_pa_2099_ar_disponerat(self, test_db):
+        """En öresrest från ett importerat bokslut blir 0 kr och kan inte
+        disponeras: den är ingen varning och inget förslag."""
+        from services.bokslut_entries import BokslutEntryService
+
+        sie = self.SIE_2099 + """#VER A 9 20250515 Vinstdisposition
+{
+#TRANS 2099 {} 49999.70
+#TRANS 2091 {} -49999.70
+}
+"""
+        fy = _importera(sie)
+        [k] = _kontroll(fy, "disposition")
+        assert k["niva"] == "ok"
+        assert "disposition" not in str(BokslutEntryService().remaining(fy))
+
     def test_inget_ingaende_resultat_ingen_kontroll(self, ar):
         assert _kontroll(ar, "disposition") == []
 
@@ -525,15 +541,45 @@ class TestOversiktensBokslut:
         ]
         for k in kvar:
             assert k["del"] in per_vy
-        saknas = [k for k in kvar if k["id"].startswith("ar_ar.")]
-        if len(saknas) > 1:
-            assert "bokslut.uppgifter" not in per_vy
-            assert per_vy["bokslut.rapporter"].waiting >= len(saknas)
+        saknas = [k for k in kvar if k["id"] == "ar_uppgifter"]
+        assert len(saknas) == 1
+        assert "bokslut.uppgifter" not in per_vy
+        assert per_vy["bokslut.rapporter"].waiting >= 1
+
+    def test_arsredovisningens_uppgifter_ar_en_rad(self, ar):
+        """De saknade uppgifterna fylls i på ett ställe: en kontroll som
+        räknar dem, inte en per fält."""
+        from services.bokslut import BokslutService
+
+        rader = [
+            k
+            for k in BokslutService().overview(ar)["kontroller"]
+            if k["id"].startswith("ar_") and k["id"] != "ar_varning"
+        ]
+        assert [k["id"] for k in rader] == ["ar_uppgifter"]
+        assert rader[0]["titel"].startswith("Årsredovisningen saknar ")
+        assert "Föreslagen utdelning" in rader[0]["text"]
+
+    def test_ett_last_ar_har_inget_att_atgarda(self, ar):
+        """Ett låst år är ett avslutat bokslut: det som avviker visas som
+        upplysning, eftersom inget kan bokföras i året."""
+        from services.bokslut import BokslutService
+
+        fore = {k["id"]: k["niva"] for k in BokslutService().overview(ar)["kontroller"]}
+        assert fore["skatt"] == "varning"
+        from services.ledger import LedgerService
+
+        LedgerService().lock_fiscal_year(ar, actor="test")
+        efter = BokslutService().overview(ar)["kontroller"]
+        assert not [k for k in efter if k["niva"] == "varning"]
+        ids = {k["id"]: k for k in efter}
+        assert ids["skatt"]["niva"] == "info"
+        assert ids["last"]["titel"] == "Räkenskapsåret är låst"
 
     def test_kontrollens_vy(self):
         from services.bokslut import _del
 
-        assert _del("ar_ar.datum") == "bokslut.rapporter"
+        assert _del("ar_uppgifter") == "bokslut.rapporter"
         assert _del("ar_varning") == "bokslut.arsredovisning"
         assert _del("skatt") == "bokslut.ink2"
         assert _del("ink2s_4.3c") == "bokslut.ink2"
