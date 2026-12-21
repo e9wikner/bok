@@ -313,3 +313,33 @@ def test_customer_and_article_can_be_changed(books, client, human):
     )
     assert res.status_code == 200, res.text
     assert res.json()["unit_price"] == 120000
+
+
+def test_form_draft_with_own_terms_and_invoice_date_as_delivery_issues(
+    books, client, human
+):
+    body = _form(
+        books,
+        due_date="2026-08-10",
+        delivery_from="2026-07-31",
+        delivery_to="2026-07-31",
+        rows=[
+            {
+                k: v
+                for k, v in _form(books)["rows"][0].items()
+                if not k.startswith("delivery")
+            }
+        ],
+    )
+    created = client.post("/api/v1/invoice-drafts", json=body, headers=human)
+    assert created.status_code == 201, created.text
+    assert created.json()["due_date"] == "2026-08-10"
+    issued = client.post(
+        f"/api/v1/invoice-drafts/{created.json()['id']}/issue", headers=human
+    )
+    assert issued.status_code == 201, issued.text
+    invoice = client.get(
+        f"/api/v1/invoices/{issued.json()['invoice_id']}", headers=human
+    ).json()
+    assert invoice["due_date"] == "2026-08-10"
+    assert invoice["payment_terms_days"] == 10

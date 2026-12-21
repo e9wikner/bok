@@ -30,7 +30,7 @@ function form(over: Partial<FakturaForm> = {}): FakturaForm {
     datum: "2026-07-31",
     nummer: "2026-1",
     referens: "",
-    leveransManad: "2026-07",
+    villkor: "30",
     rader: [radFranArtikel(ARTIKEL, "7,5")],
     ...over,
   };
@@ -59,16 +59,19 @@ describe("fakturaformuläret", () => {
     expect(validera(form({ kundId: "" }))).toBe("Välj en kund.");
     expect(validera(form({ nummer: "" }))).toBe("Fakturan behöver ett nummer.");
     expect(validera(form({ rader: [{ ...tomRad(), text: "X", pris: "abc" }] }))).toMatch(/Priset/);
+    expect(validera(form({ villkor: "tio" }))).toMatch(/Betalningsvillkoret/);
     expect(validera(form())).toBeNull();
   });
 
-  it("ger servern ett utkast med kund, rader och leveransmånad", () => {
+  it("ger servern ett utkast med förfallodag ur villkoret och fakturadatumet som leverans", () => {
     expect(tillRequest(form())).toEqual({
       customer_id: "c1",
       invoice_date: "2026-07-31",
       invoice_number: "2026-1",
       reference: null,
-      delivery_month: "2026-07",
+      due_date: "2026-08-30",
+      delivery_from: "2026-07-31",
+      delivery_to: "2026-07-31",
       status: "draft",
       rows: [
         {
@@ -91,9 +94,11 @@ describe("fakturaformuläret", () => {
       customer_name: "QRTECH",
       invoice_number: "2026-1",
       invoice_date: "2026-07-31",
+      due_date: "2026-09-04",
       reference: "Anna",
       delivery_month: null,
       delivery_from: null,
+      delivery_to: null,
       status: "needs_review",
       rows: [
         {
@@ -111,8 +116,10 @@ describe("fakturaformuläret", () => {
       ],
     });
     expect(f.rader[0]).toMatchObject({ antal: "28", pris: "800", leverans: { from: "2026-06-29", to: "2026-07-02" } });
-    const req = tillRequest(f);
-    expect(req.delivery_month).toBeNull();
+    expect(f.villkor).toBe("35");
+    const req = tillRequest({ ...f, villkor: "10" });
+    expect(req.due_date).toBe("2026-08-10");
+    expect(req.delivery_from).toBeNull();
     expect(req.rows[0]).toMatchObject({ delivery_from: "2026-06-29", delivery_to: "2026-07-02" });
   });
 
@@ -120,7 +127,28 @@ describe("fakturaformuläret", () => {
     const f = nyttForm("7");
     expect(f.nummer).toBe("7");
     expect(f.rader).toHaveLength(1);
-    expect(f.leveransManad).toBe(f.datum.slice(0, 7));
+    expect(f.villkor).toBe("30");
+  });
+
+  it("ett utkast med leverans samma dag som fakturadatumet följer fakturadatumet", () => {
+    const f = formFranUtkast({
+      id: "d2",
+      customer_id: "c1",
+      customer_name: "QRTECH",
+      invoice_number: "2026-2",
+      invoice_date: "2026-07-31",
+      due_date: "2026-08-30",
+      reference: null,
+      delivery_month: null,
+      delivery_from: "2026-07-31",
+      delivery_to: "2026-07-31",
+      status: "draft",
+      rows: [
+        { article_id: null, description: "X", quantity_centi: 100, unit: "st", unit_price: 100, vat_code: "MP1", revenue_account: "3011", delivery_from: null, delivery_to: null, delivery_month: null },
+      ],
+    });
+    expect(f.rader[0].leverans).toBeUndefined();
+    expect(tillRequest({ ...f, datum: "2026-08-05" }).delivery_from).toBe("2026-08-05");
   });
 
   it("mailto bär mottagare, ämne och text", () => {

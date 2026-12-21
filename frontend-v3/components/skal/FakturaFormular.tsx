@@ -30,6 +30,7 @@ import {
   tillRequest,
   tomRad,
   validera,
+  villkorDagar,
 } from "@/lib/skal/fakturaformular";
 import { formatBelopp } from "@/lib/skal/format";
 import { KUNDER_NYCKEL, MOMSKODER, type Kund, useArtiklar, useKunder } from "@/lib/skal/kunder";
@@ -40,8 +41,9 @@ const FRI_RAD = "";
 /**
  * Ny faktura, eller ett utkast som ändras (`draftId`): agentens förslag
  * eller ett eget. Så litet som möjligt: kund, rader ur artiklarna,
- * datum, nummer och leveransmånad. Servern fyller adress, e-post och villkor
- * ur kunden.
+ * fakturadatum (som också är leveransdatum), nummer och betalningsvillkor.
+ * Villkoret förifylls med kundens och kan ändras per faktura. Servern fyller
+ * adress och e-post ur kunden.
  *
  * `Spara utkast` lägger fakturan under Att utfärda. `Utfärda` sparar och
  * utfärdar i samma tryck: fakturan bokförs och PDF:en skapas, och den står
@@ -116,7 +118,10 @@ export function FakturaFormular({ draftId, onKlar }: { draftId?: string; onKlar:
   };
 
   const kund: Kund | undefined = kundLista.find((k) => k.id === form.kundId);
-  const villkor = kundVillkor(kundLista, form.kundId);
+  const villkor = villkorDagar(form.villkor) ?? 0;
+  /** Byter kund, och villkoret till kundens. */
+  const valjKund = (kundId: string, lista: Kund[] = kundLista) =>
+    satt({ kundId, villkor: String(kundVillkor(lista, kundId)) });
   const s = summor(form.rader);
   const upptagen = lage !== "redo";
 
@@ -201,7 +206,7 @@ export function FakturaFormular({ draftId, onKlar }: { draftId?: string; onKlar:
               onChange={(e) => {
                 if (e.target.value === NY_KUND) return setNyKund(true);
                 setNyKund(false);
-                satt({ kundId: e.target.value });
+                valjKund(e.target.value);
               }}
               className={FALT}
             >
@@ -230,7 +235,7 @@ export function FakturaFormular({ draftId, onKlar }: { draftId?: string; onKlar:
             onSparad={(k) => {
               void queryClient.invalidateQueries({ queryKey: KUNDER_NYCKEL });
               setNyKund(false);
-              satt({ kundId: k.id });
+              valjKund(k.id, [...kundLista, k]);
             }}
             onAvbryt={() => setNyKund(false)}
           />
@@ -246,17 +251,20 @@ export function FakturaFormular({ draftId, onKlar }: { draftId?: string; onKlar:
       >
         {/* Datum, nummer, leverans */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Falt etikett="Fakturadatum" hjalp={form.kundId ? `Förfaller ${forfallodag(form.datum, villkor)} (${villkor} dagar)` : undefined}>
+          <Falt etikett="Fakturadatum" hjalp="Också leveransdatum">
             <input type="date" value={form.datum} onChange={(e) => satt({ datum: e.target.value })} className={FALT} />
           </Falt>
           <Falt etikett="Fakturanummer" hjalp={!draftId ? "Nästa i serien" : undefined}>
             <input value={form.nummer} onChange={(e) => satt({ nummer: e.target.value })} className={FALT} />
           </Falt>
-          <Falt etikett="Leveransmånad">
+          <Falt
+            etikett="Betalningsvillkor (dagar)"
+            hjalp={villkorDagar(form.villkor) !== null ? `Förfaller ${forfallodag(form.datum, villkor)}` : undefined}
+          >
             <input
-              type="month"
-              value={form.leveransManad}
-              onChange={(e) => satt({ leveransManad: e.target.value })}
+              inputMode="numeric"
+              value={form.villkor}
+              onChange={(e) => satt({ villkor: e.target.value })}
               className={FALT}
             />
           </Falt>

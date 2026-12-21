@@ -42,8 +42,11 @@ export interface FakturaForm {
   datum: string;
   nummer: string;
   referens: string;
-  /** YYYY-MM: leveransmånaden för rader utan egen leverans. */
-  leveransManad: string;
+  /**
+   * Betalningsvillkor i dagar, som text. Förifyllt med kundens; kan ändras
+   * per faktura. Förfallodagen är fakturadatum plus villkoret.
+   */
+  villkor: string;
   rader: FormRad[];
 }
 
@@ -72,8 +75,7 @@ export function idag(): string {
 }
 
 export function nyttForm(nummer = ""): FakturaForm {
-  const datum = idag();
-  return { kundId: "", datum, nummer, referens: "", leveransManad: datum.slice(0, 7), rader: [tomRad()] };
+  return { kundId: "", datum: idag(), nummer, referens: "", villkor: "30", rader: [tomRad()] };
 }
 
 // ─── Tal ──────────────────────────────────────────────────────────────────
@@ -119,7 +121,7 @@ export function summor(rader: FormRad[]): Summor {
   return { exklMoms, moms, attBetala: exklMoms + moms };
 }
 
-/** Förfallodagen: fakturadatum plus kundens villkor. */
+/** Förfallodagen: fakturadatum plus villkoret i dagar. */
 export function forfallodag(datum: string, dagar: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return "";
   const d = new Date(`${datum}T12:00:00`);
@@ -145,9 +147,14 @@ export function validera(form: FakturaForm): string | null {
     if (kronorTillOre(rad.pris) === null) return `Priset${nr} är ett belopp i kronor, t.ex. 950 eller 950,50.`;
     if (!/^\d{4}$/.test(rad.konto.trim())) return `Intäktskontot${nr} har fyra siffror.`;
   }
-  const utanLeverans = form.rader.some((r) => !r.leverans);
-  if (utanLeverans && !/^\d{4}-\d{2}$/.test(form.leveransManad)) return "Ange leveransmånad.";
+  if (villkorDagar(form.villkor) === null) return "Betalningsvillkoret är ett antal dagar, 0 eller fler.";
   return null;
+}
+
+/** "30" → 30, eller null om det inte är ett heltal ≥ 0. */
+export function villkorDagar(text: string): number | null {
+  const t = text.trim();
+  return /^\d{1,3}$/.test(t) ? Number(t) : null;
 }
 
 export interface UtkastRequest {
@@ -155,7 +162,10 @@ export interface UtkastRequest {
   invoice_date: string;
   invoice_number: string;
   reference: string | null;
-  delivery_month: string | null;
+  due_date: string;
+  /** Leveransen är fakturadatumet, för rader utan egen leverans. */
+  delivery_from: string | null;
+  delivery_to: string | null;
   status: "draft";
   rows: {
     article_id: string | null;
@@ -178,7 +188,9 @@ export function tillRequest(form: FakturaForm): UtkastRequest {
     invoice_date: form.datum,
     invoice_number: form.nummer.trim(),
     reference: form.referens.trim() || null,
-    delivery_month: form.rader.some((r) => !r.leverans) ? form.leveransManad : null,
+    due_date: forfallodag(form.datum, villkorDagar(form.villkor) ?? 0),
+    delivery_from: form.rader.some((r) => !r.leverans) ? form.datum : null,
+    delivery_to: form.rader.some((r) => !r.leverans) ? form.datum : null,
     status: "draft",
     rows: form.rader.map((r) => ({
       article_id: r.artikelId,
@@ -203,9 +215,11 @@ export interface UtkastSvar {
   customer_name: string;
   invoice_number: string | null;
   invoice_date: string;
+  due_date: string;
   reference: string | null;
   delivery_month: string | null;
   delivery_from: string | null;
+  delivery_to: string | null;
   status: string;
   rows: {
     article_id: string | null;
@@ -223,13 +237,25 @@ export interface UtkastSvar {
 
 /** Ett sparat utkast i formuläret: radernas egen leverans följer med. */
 export function formFranUtkast(u: UtkastSvar): FakturaForm {
-  const manad = u.delivery_month ?? u.delivery_from?.slice(0, 7) ?? u.invoice_date.slice(0, 7);
+  // Utkastets egen leverans på utkastnivå följer med raderna utan egen, så
+  // att en ändring i formuläret inte flyttar den till fakturadatumet.
+  // Leverans samma dag som fakturadatumet är formulärets egen: den följer
+  // fakturadatumet om det ändras.
+  const foljerDatum =
+    !u.delivery_month && u.delivery_from === u.invoice_date && (u.delivery_to ?? u.delivery_from) === u.invoice_date;
+  const utkastLeverans =
+    !foljerDatum && (u.delivery_from || u.delivery_to || u.delivery_month)
+      ? { from: u.delivery_from, to: u.delivery_to, manad: u.delivery_month }
+      : undefined;
+  const dagar = Math.round(
+    (Date.parse(`${u.due_date}T12:00:00`) - Date.parse(`${u.invoice_date}T12:00:00`)) / 86_400_000
+  );
   return {
     kundId: u.customer_id ?? "",
     datum: u.invoice_date,
     nummer: u.invoice_number ?? "",
     referens: u.reference ?? "",
-    leveransManad: manad,
+    villkor: Number.isFinite(dagar) && dagar >= 0 ? String(dagar) : "30",
     rader: u.rows.map((r) => ({
       nyckel: nyNyckel(),
       artikelId: r.article_id,
@@ -242,7 +268,7 @@ export function formFranUtkast(u: UtkastSvar): FakturaForm {
       leverans:
         r.delivery_from || r.delivery_to || r.delivery_month
           ? { from: r.delivery_from, to: r.delivery_to, manad: r.delivery_month }
-          : undefined,
+          : utkastLeverans,
     })),
   };
 }
