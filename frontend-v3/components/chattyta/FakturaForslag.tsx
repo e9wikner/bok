@@ -227,6 +227,9 @@ export function UtfardaKnappar({
       kund: body.recipient.name,
       nummer: body.title.replace(/^Faktura\s+/, "").split(" · ")[0] ?? "",
       belopp: body.totals.find((t) => t.key === "total")?.amount_ore ?? 0,
+      exkl: body.totals
+        .filter((t) => t.key === "net" || t.key === "vat_free")
+        .reduce((a, t) => a + (t.amount_ore ?? 0), 0),
       forfaller: body.totals.find((t) => t.key === "total")?.text.replace(/^Att betala senast\s+/, "") ?? "",
     }),
     [body]

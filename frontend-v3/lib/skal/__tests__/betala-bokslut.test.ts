@@ -218,6 +218,34 @@ describe("Summering", () => {
     expect(summering.rader[2].meta).toBe("3 fakturor");
   });
 
+  it("Fakturors rader visar beloppen exkl. moms, det obetalda i fakturans proportion", () => {
+    const vy = faktureringVy({
+      total: 2,
+      invoices: [
+        faktura({ id: "a", amount_inc_vat: 125000, vat_amount: 25000, remaining_amount: 62500, status: "partially_paid", sent_on: "2026-05-02" }),
+        faktura({ id: "b", amount_inc_vat: 250000, vat_amount: 50000, remaining_amount: 0, status: "paid" }),
+      ],
+      ledger_invoices: [
+        {
+          voucher_id: "v1",
+          voucher_number: "A6",
+          date: "2026-01-29",
+          description: "Faktura #101266",
+          amount_inc_vat: 1000000,
+          vat_amount: 200000,
+          paid: false,
+          payment_voucher_id: null,
+          payment_date: null,
+        },
+      ],
+    });
+    const rad = (id: string) => vy.sektioner.flatMap((s) => s.rader).find((r) => r.id === id)!;
+    expect(tal(rad("a").hoger!)).toBe("500");
+    expect(rad("a").betalning?.kvar).toBe(62500);
+    expect(tal(rad("b").hoger!)).toBe("2000");
+    expect(tal(rad("huvudbok:v1").hoger!)).toBe("8000");
+  });
+
   it("Löner visar skatt och sociala avgifter betalda under året, och summan till Skatteverket", () => {
     const vy = lonerVy(
       {
@@ -628,7 +656,7 @@ describe("Fakturering och Löner följer valt räkenskapsår", () => {
     );
     const ids = vy.sektioner.flatMap((s) => s.rader.map((r) => r.id));
     expect(ids).toEqual(["forslag:i-ar", "utkast:u-ar"]);
-    expect(vy.period).toBe("2026-01-01 – 2026-12-31 · 0 fakturor");
+    expect(vy.period).toBe("2026-01-01 – 2026-12-31 · 0 fakturor · belopp exkl. moms");
   });
 
   it("Löner visar alla årets körningar och året i perioden", () => {

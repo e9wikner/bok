@@ -83,6 +83,8 @@ export interface Fakturautkast {
   due_date: string;
   status: string;
   amount_inc_vat: number;
+  /** Valfri i äldre svar; saknas den visas beloppet inkl. moms. */
+  amount_ex_vat?: number;
   /** Agentens varningar, t.ex. en möjlig dubblett. Valfri i äldre svar. */
   agent_warnings?: string[];
 }
@@ -224,6 +226,17 @@ export const BETALDA_ANTAL = 10;
 
 const OBETALD = new Set(["sent", "partially_paid", "overdue"]);
 
+/**
+ * Fakturor visar belopp exklusive moms. Ett belopp ur en faktura (hela
+ * eller det obetalda) räknas om i fakturans egen proportion. Betalningen
+ * registreras fortfarande med det verkliga beloppet inkl. moms.
+ */
+export function exklMoms(belopp: number, inkl: number, moms: number): number {
+  return inkl === 0 ? belopp : Math.round((belopp * (inkl - moms)) / inkl);
+}
+
+const fakturaExkl = (f: Faktura, belopp: number) => exklMoms(belopp, f.amount_inc_vat, f.vat_amount ?? 0);
+
 function fakturarad(f: Faktura): VyRadData {
   const nummer = f.invoice_number ?? "utan nummer";
   const forfallen = f.status !== "paid" && f.is_overdue;
@@ -236,7 +249,7 @@ function fakturarad(f: Faktura): VyRadData {
     id: f.id,
     titel: f.customer_name ?? "Okänd kund",
     meta,
-    hoger: formatBeloppHela(f.status === "paid" ? f.amount_inc_vat : f.remaining_amount),
+    hoger: formatBeloppHela(fakturaExkl(f, f.status === "paid" ? f.amount_inc_vat : f.remaining_amount)),
     variant: forfallen ? "fel" : f.status === "draft" ? "vantar" : undefined,
     // Kedjan: titeln öppnar verifikationen som bokförde fakturan, och
     // `betalning` den som bokförde betalningen.
@@ -255,7 +268,7 @@ function huvudboksFakturarad(f: HuvudboksFaktura): VyRadData {
     id: `huvudbok:${f.voucher_id}`,
     titel: f.description || "Faktura",
     meta: [f.voucher_number, f.date, status].filter(Boolean).join(" · "),
-    hoger: formatBeloppHela(f.amount_inc_vat),
+    hoger: formatBeloppHela(f.amount_inc_vat - f.vat_amount),
     mal: { typ: "ver", id: f.voucher_id },
     lankar: f.payment_voucher_id ? betalningslankar([f.payment_voucher_id]) : undefined,
   };
@@ -307,9 +320,6 @@ export function faktureringSummering(lista: Fakturalista): VySektionData | null 
   const utanfor = lista.ledger_invoices ?? [];
   if (fakturor.length + utanfor.length === 0) return null;
   const summa = (tal: number[]) => tal.reduce((a, b) => a + b, 0);
-  /** Ett belopp inkl. moms ur en faktura, räknat till exkl. moms. */
-  const exkl = (belopp: number, inkl: number, moms: number) =>
-    inkl === 0 ? belopp : Math.round((belopp * (inkl - moms)) / inkl);
 
   const alla = [...fakturor.map((f) => ({ inkl: f.amount_inc_vat, moms: f.vat_amount ?? 0 })), ...utanfor.map((f) => ({ inkl: f.amount_inc_vat, moms: f.vat_amount }))];
   const fakturerat = summa(alla.map((f) => f.inkl - f.moms));
@@ -318,7 +328,7 @@ export function faktureringSummering(lista: Fakturalista): VySektionData | null 
     ...fakturor
       .filter((f) => f.remaining_amount > 0)
       .map((f) => ({
-        belopp: exkl(f.remaining_amount, f.amount_inc_vat, f.vat_amount ?? 0),
+        belopp: fakturaExkl(f, f.remaining_amount),
         forfallen: f.is_overdue,
       })),
     ...utanfor.filter((f) => !f.paid).map((f) => ({ belopp: f.amount_inc_vat - f.vat_amount, forfallen: false })),
@@ -385,7 +395,7 @@ function attSkickaRad(f: Faktura): VyRadData {
     id: f.id,
     titel: f.customer_name ?? "Okänd kund",
     meta: `${f.invoice_number ?? "utan nummer"} · utfärdad ${f.issued_at?.slice(0, 10) ?? f.invoice_date} · inte skickad`,
-    hoger: formatBeloppHela(f.remaining_amount),
+    hoger: formatBeloppHela(fakturaExkl(f, f.remaining_amount)),
     variant: forfallen ? "fel" : "vantar",
     mal: f.voucher_id ? { typ: "ver", id: f.voucher_id } : undefined,
     skicka: skickaData(f),
@@ -413,13 +423,14 @@ function utkastRad(
     kund: u?.customer_name ?? "Faktura",
     nummer: u?.invoice_number ?? "",
     belopp: u?.amount_inc_vat ?? 0,
+    exkl: u?.amount_ex_vat,
     forfaller: u?.due_date ?? "",
   };
   return {
     id: `${forslag ? "forslag" : "utkast"}:${draftId}`,
     titel: u?.customer_name ?? "Fakturaförslag",
     meta,
-    hoger: u ? formatBeloppHela(u.amount_inc_vat) : "",
+    hoger: u ? formatBeloppHela(u.amount_ex_vat ?? u.amount_inc_vat) : "",
     variant: forslag?.last_error_code ? "fel" : "vantar",
     utkast: {
       draftId,
@@ -495,14 +506,14 @@ export function faktureringVy(lista: Fakturalista, extra?: FaktureringExtra): Vy
           id: `utfardas:${u.draftId}`,
           titel: u.forslag?.kund ?? "Faktura",
           meta: `${u.forslag?.nummer ?? ""} · utfärdas…`.trim(),
-          hoger: u.forslag ? formatBeloppHela(u.forslag.belopp) : "",
+          hoger: u.forslag ? formatBeloppHela(u.forslag.exkl ?? u.forslag.belopp) : "",
           variant: "pagaende",
         }
       : {
           id: u.invoiceId ?? `utfardad:${u.draftId}`,
           titel: u.forslag?.kund ?? "Faktura",
           meta: `${u.forslag?.nummer ?? ""} · utfärdad ${u.klockslag} · inte skickad`.trim(),
-          hoger: u.forslag ? formatBeloppHela(u.forslag.belopp) : "",
+          hoger: u.forslag ? formatBeloppHela(u.forslag.exkl ?? u.forslag.belopp) : "",
           variant: "ny",
         }
   );
@@ -554,7 +565,7 @@ export function faktureringVy(lista: Fakturalista, extra?: FaktureringExtra): Vy
             : forfallna > 0
               ? `${forfallna} förfallen${forfallna > 1 ? "a" : ""}`
               : `${obetaldaTotalt} obetald${obetaldaTotalt === 1 ? "" : "a"}`,
-    period: ar ? `${ar.start} – ${ar.end} · ${antal} fakturor` : `${antal} fakturor i systemet`,
+    period: `${ar ? `${ar.start} – ${ar.end} · ${antal} fakturor` : `${antal} fakturor i systemet`} · belopp exkl. moms`,
     sektioner,
     fot: "Skapa en faktura här, eller be agenten förbereda den. Utfärda den, skicka PDF:en och markera den som skickad.",
   };

@@ -172,7 +172,7 @@ export function FakturaFormular({ draftId, onKlar }: { draftId?: string; onKlar:
       return;
     }
     setLage("utfardar");
-    const forslag = { kund: kund?.name ?? "Faktura", nummer: form.nummer.trim(), belopp: s.attBetala, forfaller: forfallodag(form.datum, villkor) };
+    const forslag = { kund: kund?.name ?? "Faktura", nummer: form.nummer.trim(), belopp: s.attBetala, exkl: s.exklMoms, forfaller: forfallodag(form.datum, villkor) };
     startaUtfardande(queryClient, id, forslag);
     const utfall = await utfardaFaktura(id).catch(() => ({ utfall: "natverk" as const, status: null }));
     setLage("redo");

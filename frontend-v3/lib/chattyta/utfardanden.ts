@@ -19,6 +19,8 @@ export interface UtfardandeForslag {
   kund: string;
   nummer: string;
   belopp: number;
+  /** Beloppet exkl. moms, som Fakturor visar. Valfritt: saknas det står `belopp`. */
+  exkl?: number;
   forfaller: string;
 }
 
