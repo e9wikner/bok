@@ -100,8 +100,8 @@ def test_42_posting_the_difference_writes_the_reference(
         voucher_id,
         decision.id,
     )
-    # Read again: the route's answer is built from the voucher as
-    # `post_voucher` returned it, before `on_posting`'s hooks ran.
+    # The answer shows the voucher as committed, after `on_posting`'s hooks.
+    assert resp.json()["missing_attachment"] is False
     posted = VoucherRepository.get(draft_id)
     assert posted is not None and posted.missing_attachment is False
 
