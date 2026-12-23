@@ -18,8 +18,9 @@ Every month that has a run or a posting gets a row, newest first:
   in exactly one group, first match wins:
   1. `card`: it has a decision card, so a human had to press.
   2. `posted_without_human`: the pass posted it.
-  3. `abstained`: the pass abstained without a card.
-  4. `other`: a session that failed or never got to an outcome.
+  3. `linked`: the pass linked it to a voucher that was already booked.
+  4. `abstained`: the pass abstained without a card.
+  5. `other`: a session that failed or never got to an outcome.
   Each group gets a share of the underlag, with `None` when there were none.
 - **Corrections.** Vouchers the agent posted that month, in a pass or a
   thread, and how many of them a posted voucher has corrected since
@@ -77,10 +78,12 @@ def _empty_month(month: str) -> dict:
         "cost_per_source_ore": None,
         "cost_per_source_estimated": False,
         "posted_without_human": 0,
+        "linked": 0,
         "abstained": 0,
         "card": 0,
         "other": 0,
         "posted_without_human_share": None,
+        "linked_share": None,
         "abstained_share": None,
         "card_share": None,
         "agent_vouchers": 0,
@@ -134,6 +137,8 @@ def monthly_stats() -> list[dict]:
             m["card"] += 1
         elif row["posted"]:
             m["posted_without_human"] += 1
+        elif row["linked"]:
+            m["linked"] += 1
         elif row["abstained"]:
             m["abstained"] += 1
         else:
@@ -150,6 +155,7 @@ def monthly_stats() -> list[dict]:
             # Whole öre, half up: the figure is for reading, not booking.
             m["cost_per_source_ore"] = (m["source_cost_ore"] * 2 + n) // (2 * n)
         m["posted_without_human_share"] = _share(m["posted_without_human"], n)
+        m["linked_share"] = _share(m["linked"], n)
         m["abstained_share"] = _share(m["abstained"], n)
         m["card_share"] = _share(m["card"], n)
 

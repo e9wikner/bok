@@ -223,6 +223,7 @@ def test_39_scripted_pass_links_an_exact_match(period_id, intake_dir):
     A-118 -- and links it: no new voucher, no abstention."""
     from repositories.intake_link_repo import IntakeLinkRepository
     from services.agent_runtime import AgentWorker
+    from services.agent_stats import monthly_stats
 
     voucher_id = a118(period_id)
     source_id = _upload_receipt()
@@ -255,12 +256,16 @@ def test_39_scripted_pass_links_an_exact_match(period_id, intake_dir):
     ]
     assert "failed" not in statuses
     # The tool is not terminal (§6.1): the pass's session ends on the bare
-    # `end` after it, which the pass counts as `agent_no_outcome`. The
-    # source is linked and not abstained from.
+    # `end` after it, whose outcome row says `abstained`. The source is
+    # linked, so neither the run nor the month counts it as abstained.
     events = db.execute(
         "SELECT kind FROM agent_run_events WHERE run_id = ? ORDER BY seq", (run.id,)
     ).fetchall()
     assert [e["kind"] for e in events][-1] == "abstained"
+    assert (run.items_seen, run.items_posted, run.items_abstained) == (1, 0, 0)
+    [month] = monthly_stats()
+    assert (month["sources"], month["linked"], month["abstained"]) == (1, 1, 0)
+    assert (month["linked_share"], month["abstained_share"]) == (1.0, 0.0)
 
 
 def test_40_scripted_pass_abstains_on_a_difference(period_id, intake_dir):

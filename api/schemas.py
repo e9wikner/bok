@@ -595,10 +595,12 @@ class AgentStatsMonthResponse(BaseModel):
     cost_per_source_ore: Optional[int] = None
     cost_per_source_estimated: bool
     posted_without_human: int
+    linked: int
     abstained: int
     card: int
     other: int
     posted_without_human_share: Optional[float] = None
+    linked_share: Optional[float] = None
     abstained_share: Optional[float] = None
     card_share: Optional[float] = None
     agent_vouchers: int

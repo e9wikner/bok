@@ -2,7 +2,7 @@
  * Agentens kostnad och träffsäkerhet (modul `skal`, vyn `agenten.kostnad`).
  *
  * Per månad: vad agenten kostade, totalt och per underlag, hur underlagen i
- * passet gick (bokförda utan människa, beslutskort, avstådda), hur många av
+ * passet gick (bokförda utan människa, kopplade, beslutskort, avstådda), hur många av
  * agentens verifikationer som rättats senare, och vilka modeller som körde.
  * Servern räknar varje siffra (`GET /api/v1/agent/stats`,
  * `services/agent_stats.py`); här formateras de bara.
@@ -38,10 +38,12 @@ export interface Manad {
   cost_per_source_ore: number | null;
   cost_per_source_estimated: boolean;
   posted_without_human: number;
+  linked: number;
   abstained: number;
   card: number;
   other: number;
   posted_without_human_share: number | null;
+  linked_share: number | null;
   abstained_share: number | null;
   card_share: number | null;
   agent_vouchers: number;
