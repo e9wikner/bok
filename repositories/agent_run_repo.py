@@ -290,7 +290,9 @@ class AgentRunRepository:
         """Per month, every underlag a pass worked on, with what came of it.
 
         `posted`/`abstained`: the pass ended a session on it that way that
-        month. `card`: the underlag has a decision card (`decisions` with
+        month. `linked`: a pass that month linked it to a voucher already
+        booked (`intake_link_basis`); `koppla_underlag` does not end a
+        session, so its outcome row says `abstained`. `card`: the underlag has a decision card (`decisions` with
         `source_kind` `intake_source`, or `intake` from a thread proposal)
         -- an abstention with alternatives, a
         proposal waiting on a press, a link that needed a human. A card from
@@ -298,7 +300,7 @@ class AgentRunRepository:
         human, whichever month the card was laid out in.
         """
         rows = db.execute("""
-            SELECT o.month, o.source_id, o.posted, o.abstained,
+            SELECT o.month, o.source_id, o.posted, o.linked, o.abstained,
                    EXISTS (
                        SELECT 1 FROM decisions d
                        WHERE d.source_kind IN ('intake_source', 'intake')
@@ -308,6 +310,11 @@ class AgentRunRepository:
                 SELECT substr(e.created_at, 1, 7) AS month,
                        e.source_id,
                        MAX(e.kind = 'posted') AS posted,
+                       MAX(EXISTS (
+                           SELECT 1 FROM intake_link_basis b
+                           WHERE b.intake_source_id = e.source_id
+                             AND b.agent_run_id = e.run_id
+                       )) AS linked,
                        MAX(e.kind = 'abstained') AS abstained
                 FROM agent_run_events e
                 JOIN agent_runs r ON r.id = e.run_id

@@ -106,6 +106,10 @@ function ManadSektion({ m }: { m: Manad }) {
         m.sources,
       ),
     ],
+    [
+      "Kopplat till bokförd verifikation",
+      andelText(m.linked, m.linked_share, m.sources),
+    ],
     ["Beslutskort", andelText(m.card, m.card_share, m.sources)],
     ["Avstått", andelText(m.abstained, m.abstained_share, m.sources)],
   ];

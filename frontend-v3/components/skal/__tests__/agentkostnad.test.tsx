@@ -36,10 +36,12 @@ const manad = (over: Partial<Manad> = {}): Manad => ({
   cost_per_source_ore: 300,
   cost_per_source_estimated: false,
   posted_without_human: 2,
+  linked: 0,
   abstained: 1,
   card: 1,
   other: 0,
   posted_without_human_share: 0.5,
+  linked_share: 0,
   abstained_share: 0.25,
   card_share: 0.25,
   agent_vouchers: 2,
@@ -145,6 +147,9 @@ describe("vyn", () => {
           manad({
             month: "2026-10",
             other: 2,
+            sources: 8,
+            linked: 3,
+            linked_share: 0.375,
             statement_sessions: 3,
             statement_cost_ore: 900,
           }),
@@ -166,6 +171,7 @@ describe("vyn", () => {
     expect(nov.getByText("1 av 2")).toBeInTheDocument();
     expect(nov.queryByText("Utan utfall")).toBeNull();
     expect(nov.queryByText("Kontoutdragsrader")).toBeNull();
+    expect(within(manader[1]).getByText("38 % (3 av 8)")).toBeInTheDocument();
     expect(within(manader[1]).getByText("Utan utfall")).toBeInTheDocument();
     expect(
       within(manader[1]).getByText(`${kronor(900)} (3 st)`),

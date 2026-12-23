@@ -819,7 +819,9 @@ class AgentWorker:
             run_id,
             seen=1,
             posted=1 if outcome.kind == "posted" else 0,
-            abstained=1 if outcome.kind == "abstained" else 0,
+            abstained=(
+                1 if outcome.kind == "abstained" and not _linked(source, outcome) else 0
+            ),
         )
         self._write_events(run_id, source, outcome, cost_ore=cost_ore)
 
@@ -883,6 +885,19 @@ class AgentWorker:
             source_id=source_id,
             voucher_id=outcome.voucher_id,
         )
+
+
+def _linked(source: Optional[IntakeSource], outcome: SessionOutcome) -> bool:
+    """Whether the session linked its underlag to a voucher already booked.
+    `koppla_underlag` does not end a session, so such a session ends as
+    `abstained` although the underlag is done."""
+    return source is not None and any(
+        executed.ok
+        and executed.tool_call.name == "koppla_underlag"
+        and executed.tool_call.arguments.get("source_id") == source.id
+        for record in outcome.turns
+        for executed in record.executed_tool_calls
+    )
 
 
 def _has_statement_followups() -> bool:
