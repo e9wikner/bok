@@ -44,6 +44,9 @@ def post(voucher_id: str, *, actor: str, record: Record) -> Voucher:
             BokslutEntryService().check_current(voucher_id)
             voucher = ledger.post_voucher(voucher_id, actor=actor, _commit=False)
             DraftService().on_posting(voucher, actor=actor, _commit=False)
+            # The hooks link underlag and record waivers. Read the voucher
+            # again, so that what is recorded is the voucher as committed.
+            voucher = ledger.vouchers.get(voucher_id) or voucher
             record(voucher)
     except ValidationError as e:
         if e.code == "already_posted":
