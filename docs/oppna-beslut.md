@@ -42,11 +42,14 @@ Det här är kontroller, inte beslut. De kräver en människa, och den första e
    beslutskortet (`POST /decisions/{id}/dismiss`). Ett underlag som beslutet gäller blir då
    `skipped`. Agenten kan inte avfärda. Automatiska utlösare saknas fortfarande. Möjliga sådana är
    ett raderat underlag, en låst period eller en rättad verifikation.
-4. **Intagspasset körs bara manuellt.** Schemaläggning (t.ex. var femtonde minut med
-   tomkö-kontroll) ska läggas på när ett pass kostnad och träffsäkerhet är mätta.
+4. **Schemalagda omförsök av intagspasset.** Passet startar när dropzonen har läst in nya
+   underlag, vid uppstart om något väntar, och när en människa ber om det. Inget försöker igen av sig
+   självt efter ett avbrott, till exempel ett nätfel hos modellen eller en slut dagsbudget.
+   Schemaläggning (t.ex. var femtonde minut med tomkö-kontroll) ska läggas på när ett pass
+   kostnad och träffsäkerhet är mätta.
    `agent_runs.trigger` har redan `'schedule'`. Siffrorna finns nu per månad under
    Agenten → Kostnad (`GET /agent/stats`, `services/agent_stats.py`, #79):
-   kostnad totalt och per underlag, andel bokfört utan människa, beslutskort och
+   kostnad totalt och per underlag, andel bokfört utan människa, kopplade, beslutskort och
    avståenden, senare rättelser och modell. Samma siffror underbygger punkt 1.
 5. **Påminnelse om gamla kompletteringar.** Designen vill ha en. Det hör ihop med punkt 4.
 6. **Fritextsvar på ett kopplingsbeslut.** Servern släpper igenom fritext, så ett "nej, inte samma"
@@ -62,19 +65,8 @@ Det här är kontroller, inte beslut. De kräver en människa, och den första e
    kontoplanen ännu). Ett utlägg berörs inte, eftersom skulden på 2820 är det omräknade beloppet.
 9. **`thinking`-block över flera turer.** Frågan är om `LLMTurn` ska bära dem, så att långa
    trådar går fram och tillbaka korrekt. Det ändrar agentruntimens gränsyta.
-10. **Små designfrågor:**
-    - Varaktigheten på `ny` är gissad (6 s).
-    - Headern visar `BokAi` i stället för bolagsnamnet.
-    - Bokslut-sidan säger alltid `Inget väntar`.
-    - `AgentStatus` syns bara som `pausad` på mobilen.
-11. ~~**Avstående i intagspasset som riktiga beslut med alternativ.**~~ Löst (#73, migration
-    060). Passet ger `registrera_avstaende` 2–3 alternativ, och servern lägger fram dem som
-    ett beslutskort i Verifikationers tråd med en väg ut sist (`services/abstention_card.py`).
-    Underlaget väntar utanför kön. Ett tryck, eller ett fritextsvar, lägger tillbaka det i
-    kön med svaret som vägledning, och vägen ut gör det till ett avstående som förut. Ett
-    likartat avstående läggs till ett väntande kort (`join_decision_id`). Formuleringen står i
-    "Avstå med alternativ" i `docs/to_agent/02_bokforingsprocess.md`.
-12. **Moms på tjänster köpta utanför EU** är löst framåt (migration 045). Instruktionen har
+10. **Varaktigheten på `ny`** är gissad (6 s, `NY_POSTNING_MS`).
+11. **Moms på tjänster köpta utanför EU** är löst framåt (migration 045). Instruktionen har
     ett beslutsträd för köp från säljare utanför Sverige. En tjänst enligt huvudregeln bokförs
     med omvänd skattskyldighet: 2645/2614 för momsen och 4535 (EU) eller 4531 (utanför EU) mot
     4598 för underlaget. `services/vat_report.py` fyller ruta 21, 22, 30 och 48, och
@@ -187,10 +179,6 @@ F2–F4 är ramar och specas en i taget innan de byggs.
 
 Beteendet är inte ändrat. Det här är iakttagelser.
 
-- Ett underlagspass som kopplar och sedan slutar räknas som `abstained: agent_no_outcome`, trots
-  att källan blir `processed`.
-- `POST /vouchers/{id}/post` svarar `missing_attachment: true` för en differensverifikation
-  (A-121). Svaret byggs före efterarbetet. En ny läsning ger `false`.
 - "kvitto kopplat" syns bara för kopplingar gjorda medan sidan är öppen. `VoucherResponse` säger
   inte att en verifikation har ett kopplat kvitto.
 - Ett meddelande med bara blanktecken och utan bilagor ger `422`.
@@ -219,9 +207,5 @@ Beteendet är inte ändrat. Det här är iakttagelser.
   som ett beslutskort (`foresla_lonebokforing`), och en inloggad människa bokför med ett tryck.
   En AGI bokför agenten själv när kvittensen kommer in (`bokfor_agi`). Lönebeskeden skickas,
   markeras och en obokförd lönekörning tas bort under Lönebesked, där också AGI:ns fält står.
-- **`mypy .`** ger 58 fel i 22 filer. Alla fanns före redesignen.
-- **CI** har `continue-on-error: true` på backendens steg (pytest, black, isort, flake8, mypy)
-  och Docker-bygget, liksom på frontendens lint. Bara `npm test` fäller bygget. En grön bock
-  betyder alltså lite förrän det tas bort.
 - **`BokAI App Redesign.zip`** är designunderlaget (v10, flödespanelerna) och ligger kvar som
   referens för de vyer som återstår.
