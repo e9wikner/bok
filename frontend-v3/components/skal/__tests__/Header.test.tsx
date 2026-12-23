@@ -72,6 +72,19 @@ describe("headern räknar ingenting (testfall 8)", () => {
   });
 });
 
+describe("bolagsnamnet", () => {
+  it("visas när servern har det", () => {
+    renderaHeader({ bolagsnamn: "Exempelbolaget AB" });
+    expect(screen.getByText("Exempelbolaget AB")).toBeInTheDocument();
+    expect(screen.queryByText("BokAi")).toBeNull();
+  });
+
+  it("är BokAi tills namnet är ifyllt", () => {
+    renderaHeader({ bolagsnamn: null });
+    expect(screen.getByText("BokAi")).toBeInTheDocument();
+  });
+});
+
 describe("årsväljaren", () => {
   const alternativ = [
     { id: "2026", text: "Räkenskapsår 2026 · juni öppen", etikett: "2026" },

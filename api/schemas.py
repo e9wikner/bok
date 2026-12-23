@@ -351,6 +351,8 @@ class OverviewOtherYear(BaseModel):
 class OverviewResponse(BaseModel):
     """Everything the header needs, in one call."""
 
+    #: `company_info.name`; `None` until a human has saved it.
+    company_name: Optional[str] = None
     fiscal_year: Optional[OverviewFiscalYear] = None
     period_state: Optional[OverviewPeriodState] = None
     pages: List[OverviewPageResponse]

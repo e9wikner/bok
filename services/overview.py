@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Dict, List, Optional
 
+from repositories.company_info_repo import CompanyInfoRepository
 from repositories.invoice_repo import InvoiceRepository
 from repositories.payroll_repo import PayrollRunRepository
 from repositories.period_repo import PeriodRepository
@@ -120,6 +121,8 @@ class Overview:
     views: List[ViewWaiting] = field(default_factory=list)
     other_years: List[OtherYearWaiting] = field(default_factory=list)
     closing_views: List[ClosingView] = field(default_factory=list)
+    # The company's name as saved in Företaget; None until it is.
+    company_name: Optional[str] = None
 
 
 class OverviewService:
@@ -179,6 +182,7 @@ class OverviewService:
             views=views,
             other_years=self._other_years(counted),
             closing_views=self._closing_views(closing),
+            company_name=CompanyInfoRepository.get_all().get("name"),
         )
 
     # -- counters ---------------------------------------------------------
