@@ -485,7 +485,7 @@ def set_agent_model(
 
 
 @router.post("/models/refresh", response_model=dict)
-async def refresh_model_list(
+def refresh_model_list(
     actor: str = Depends(get_human_actor),
 ):
     """Refresh the models that can be chosen from the gateways' published
@@ -516,7 +516,7 @@ def _model_eval_http_error(exc: Exception) -> HTTPException:
 
 
 @router.get("/model-eval", response_model=dict)
-async def get_model_eval(
+def get_model_eval(
     snapshot: Optional[str] = None,
     actor: str = Depends(get_current_actor),
 ):
@@ -534,7 +534,7 @@ async def get_model_eval(
 @router.post(
     "/model-eval/runs", response_model=dict, status_code=status.HTTP_202_ACCEPTED
 )
-async def start_model_eval_run(
+def start_model_eval_run(
     request: ModelEvalRunRequest,
     actor: str = Depends(get_human_actor),
 ):
