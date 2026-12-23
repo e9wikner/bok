@@ -224,6 +224,7 @@ export function Skal() {
     <div className="flex h-screen h-dvh min-h-0 flex-col overflow-hidden bg-bok-app text-bok-text">
       <Header
         variant={bred ? "desktop" : "mobil"}
+        bolagsnamn={overview?.company_name}
         sida={sida}
         aktivVy={aktivVy}
         aktivIndex={vyIndex}

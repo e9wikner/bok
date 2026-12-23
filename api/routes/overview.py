@@ -62,6 +62,7 @@ def get_overview(
     fiscal_year = overview.fiscal_year
     period_state = overview.period_state
     return OverviewResponse(
+        company_name=overview.company_name,
         fiscal_year=(
             OverviewFiscalYear(
                 id=fiscal_year.id,

@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from config import settings
 from db.database import db
 from repositories.account_repo import AccountRepository
+from repositories.company_info_repo import CompanyInfoRepository
 from repositories.period_repo import PeriodRepository
 from services.compliance import ComplianceService
 
@@ -470,3 +471,15 @@ def test_overview_writes_nothing(client, auth_headers, period_id):
 
     assert first == second
     assert _row_census() == before
+
+
+def test_overview_carries_the_company_name(client, auth_headers):
+    """The header shows it (#80); `None` until a human has saved it."""
+    url = "/api/v1/overview"
+    assert client.get(url, headers=auth_headers).json()["company_name"] is None
+
+    with db.transaction():
+        CompanyInfoRepository.set_values({"name": "Exempelbolaget AB"})
+
+    body = client.get(url, headers=auth_headers).json()
+    assert body["company_name"] == "Exempelbolaget AB"

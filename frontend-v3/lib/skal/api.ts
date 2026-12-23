@@ -70,6 +70,8 @@ export interface OverviewAnnatAr {
 }
 
 export interface Overview {
+  /** Bolagsnamnet ur Företaget; `null` tills det är ifyllt. */
+  company_name?: string | null;
   /** Innevarande år, vilket år som än räknas. */
   fiscal_year: OverviewFiscalYear | null;
   period_state: OverviewPeriodState | null;

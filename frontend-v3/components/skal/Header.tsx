@@ -67,6 +67,7 @@ function ArsValjare({ arsval, variant }: { arsval: Arsval; variant: "desktop" | 
 
 export function Header({
   variant,
+  bolagsnamn,
   sida,
   aktivVy,
   aktivIndex,
@@ -80,6 +81,8 @@ export function Header({
   tema,
 }: {
   variant: "desktop" | "mobil";
+  /** Serverns `company_name`. Bara desktop har plats för det. */
+  bolagsnamn?: string | null;
   sida: Sida;
   aktivVy: Vy;
   aktivIndex: number;
@@ -130,14 +133,16 @@ export function Header({
       className="flex h-[52px] shrink-0 items-center justify-between border-b border-bok-linje bg-bok-yta px-5"
       style={{ position: "relative", zIndex: 6 }}
     >
-      <div className="flex items-center gap-4">
+      <div className="flex min-w-0 items-center gap-4 pr-5">
         {/* Sidorna och vyerna står i sidonavigeringen (`SidNav`); headern
-            bär bara namnet. Öppen fråga 1: var bolagsnamnet kommer ifrån.
-            GET /overview bär det inte, så det står "BokAi". */}
-        <span className="text-[15px] font-medium tracking-[-0.01em] text-bok-text">BokAi</span>
+            bär bara bolagsnamnet. Tills det är ifyllt i Företaget står
+            det "BokAi". */}
+        <span className="truncate text-[15px] font-medium tracking-[-0.01em] text-bok-text">
+          {bolagsnamn || "BokAi"}
+        </span>
       </div>
 
-      <div className="flex items-center gap-5">
+      <div className="flex shrink-0 items-center gap-5">
         <span className="bok-mono text-[13px]" style={{ color: vyStatus.fg }}>
           {aktivVy.titel} · {vyStatus.text}
         </span>

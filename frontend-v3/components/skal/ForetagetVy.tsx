@@ -6,6 +6,7 @@ import { FALT, Falt, Knapp, Rubrik } from "@/components/skal/Formular";
 import { VyBanner } from "@/components/skal/VyBanner";
 import { VyHeaderStatus } from "@/components/skal/VyHeaderStatus";
 import { VyRadSkelett } from "@/components/skal/VyRad";
+import { OVERVIEW_NYCKEL } from "@/lib/chattyta/api";
 import { felText } from "@/lib/skal/anstallda";
 import {
   FALTEN,
@@ -104,6 +105,8 @@ function Uppgifter({
     onMutate: () => setFel(null),
     onSuccess: (svar) => {
       queryClient.setQueryData(FORETAGET_NYCKEL, svar);
+      // Headern visar bolagsnamnet ur översikten.
+      void queryClient.invalidateQueries({ queryKey: OVERVIEW_NYCKEL });
       setSparat(true);
     },
     onError: (e) => setFel(felText(e, "Uppgifterna kunde inte sparas.")),
