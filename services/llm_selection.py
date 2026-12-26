@@ -79,7 +79,7 @@ def adopt_legacy_model() -> Optional[str]:
     if LlmModelSettingsRepository.current() is not None:
         logger.warning(
             "LLM_DEFAULT_MODEL is no longer read: the model is chosen in "
-            "Inställningar -> Modell (now %s). Remove it from the environment.",
+            "Agenten -> Modell (now %s). Remove it from the environment.",
             current_model(),
         )
         return None
@@ -89,7 +89,7 @@ def adopt_legacy_model() -> Optional[str]:
         logger.warning(
             "LLM_DEFAULT_MODEL=%s has no price row and was not carried over: "
             "the agent runs on %s until a human chooses a model in "
-            "Inställningar -> Modell.",
+            "Agenten -> Modell.",
             legacy,
             LLM_FALLBACK_MODEL,
         )
@@ -108,7 +108,7 @@ def adopt_legacy_model() -> Optional[str]:
         )
     logger.warning(
         "LLM_DEFAULT_MODEL=%s was carried over as the chosen model. From now "
-        "on the model is chosen in Inställningar -> Modell; remove the "
+        "on the model is chosen in Agenten -> Modell; remove the "
         "variable from the environment.",
         legacy,
     )

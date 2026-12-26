@@ -1,5 +1,5 @@
 /**
- * Modell och leverantör (modul `skal`, vyn `installningar.modell`).
+ * Modell och leverantör (modul `skal`, vyn `agenten.modell`).
  *
  * Vilken modell agenten kör på väljs här, inte i `bok.env`. Leverantören är
  * modellens gateway (OpenCode Zen eller Go); servern lagrar ett modell-id och

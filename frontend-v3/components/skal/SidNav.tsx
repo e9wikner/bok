@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { SidMeta } from "@/components/skal/SidVaeljare";
 import { TemaVaxel, type Tema } from "@/components/skal/TemaVaxel";
 import type { OverviewAnnatAr } from "@/lib/skal/api";
@@ -19,6 +20,11 @@ import { SIDOR, type Sidnyckel, type ViewKey, type Vynyckel } from "@/lib/skal/v
  * en rad under vyn där de åtgärdas (Uppgifter, INK2 …), inte under sidan;
  * då upprepar sidans rubrik dem inte. Väntar något i ett annat
  * räkenskapsår står det överst, som en knapp som byter till det året.
+ *
+ * Sidorna som används sällan (`hopfalld`: Agenten, Inställningar) visar bara
+ * sin rubrik tills man öppnar dem. En sida öppnas också när en av dess vyer
+ * blir den aktiva, och står sedan öppen tills man stänger den: att den föll
+ * ihop av sig själv skulle flytta raderna under pekaren.
  */
 export function SidNav({
   aktivVy,
@@ -45,6 +51,15 @@ export function SidNav({
   /** Serverns version och commit, i foten. */
   version?: string | null;
 }) {
+  const aktivSida = SIDOR.find((s) => s.vyer.some((vy) => vy.key === aktivVy))?.key;
+  const [oppna, setOppna] = useState<readonly Sidnyckel[]>(aktivSida ? [aktivSida] : []);
+  useEffect(() => {
+    if (aktivSida) setOppna((o) => (o.includes(aktivSida) ? o : [...o, aktivSida]));
+    // `aktivVy`: ett vybyte inom en stängd sida öppnar den igen.
+  }, [aktivSida, aktivVy]);
+  const vaxla = (key: Sidnyckel) =>
+    setOppna((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]));
+
   return (
     <nav
       aria-label="Sidor och vyer"
@@ -75,31 +90,46 @@ export function SidNav({
       {SIDOR.map((sida) => {
         const m = metaPerSida[sida.key];
         const vyernaHarRader = sida.vyer.some((vy) => metaPerVy[vy.key]?.meta);
+        const oppen = !sida.hopfalld || oppna.includes(sida.key);
         return (
           <div key={sida.key} className="flex flex-col gap-[2px]">
-            <div className="flex flex-col gap-[2px] px-3 pb-[6px]">
-              <span className="flex items-center gap-[6px]">
-                <span className="bok-etikett text-[10px] text-bok-meta">{sida.titel}</span>
-                {m?.waiting && (
-                  <span
-                    data-testid={`sidnav-vantar-${sida.key}`}
-                    aria-hidden="true"
-                    className="h-[6px] w-[6px] shrink-0 rounded-full bg-bok-vantar-prick"
-                  />
-                )}
-              </span>
-              {m?.meta && !vyernaHarRader && (
-                <span
-                  className={`bok-mono truncate text-[11px] ${
-                    m.waiting ? "text-bok-vantar-meta" : "text-bok-meta"
-                  }`}
-                  title={m.meta}
-                >
-                  {m.meta}
+            {sida.hopfalld ? (
+              <button
+                type="button"
+                aria-expanded={oppen}
+                onClick={() => vaxla(sida.key)}
+                className="flex min-h-[32px] items-center justify-between rounded-lg px-3 text-left text-bok-meta transition-colors hover:bg-bok-yta-svag hover:text-bok-text"
+              >
+                <span className="bok-etikett text-[10px]">{sida.titel}</span>
+                <span aria-hidden="true" className="text-[10px]">
+                  {oppen ? "▾" : "▸"}
                 </span>
-              )}
-            </div>
-            {sida.vyer.map((vy) => {
+              </button>
+            ) : (
+              <div className="flex flex-col gap-[2px] px-3 pb-[6px]">
+                <span className="flex items-center gap-[6px]">
+                  <span className="bok-etikett text-[10px] text-bok-meta">{sida.titel}</span>
+                  {m?.waiting && (
+                    <span
+                      data-testid={`sidnav-vantar-${sida.key}`}
+                      aria-hidden="true"
+                      className="h-[6px] w-[6px] shrink-0 rounded-full bg-bok-vantar-prick"
+                    />
+                  )}
+                </span>
+                {m?.meta && !vyernaHarRader && (
+                  <span
+                    className={`bok-mono truncate text-[11px] ${
+                      m.waiting ? "text-bok-vantar-meta" : "text-bok-meta"
+                    }`}
+                    title={m.meta}
+                  >
+                    {m.meta}
+                  </span>
+                )}
+              </div>
+            )}
+            {oppen && sida.vyer.map((vy) => {
               const aktiv = vy.key === aktivVy;
               // Antalet är trådens; en bokslutsdel som delar Rapporters tråd
               // bär det inte, bara vyn som äger tråden.

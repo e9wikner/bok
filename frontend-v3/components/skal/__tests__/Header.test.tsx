@@ -21,6 +21,7 @@ function renderaHeader(over: Partial<Parameters<typeof Header>[0]> = {}) {
       vyStatus={{ text: "avstämd", fg: "#6b7280" }}
       onValjSida={vi.fn()}
       onValjVy={vi.fn()}
+      onGaTillVy={vi.fn()}
       {...over}
     />
   );

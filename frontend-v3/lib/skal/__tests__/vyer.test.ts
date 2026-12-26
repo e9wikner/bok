@@ -26,16 +26,16 @@ const SERVERNS_VIEW_KEYS = [
 ];
 
 describe("kartan (testfall 1)", () => {
-  it("har fyra sidor: arbetet i den ordning det görs, och sist inställningarna", () => {
-    expect(SIDOR.map((s) => s.key)).toEqual(["bocker", "betala", "bokslut", "installningar"]);
+  it("har fem sidor: arbetet i den ordning det görs, sedan agenten och inställningarna", () => {
+    expect(SIDOR.map((s) => s.key)).toEqual(["bocker", "betala", "bokslut", "agenten", "installningar"]);
   });
 
-  it("fördelar vyerna 4 / 2 / 6 / 9: kunder och artiklar står i Fakturor, inte under Inställningar", () => {
-    expect(SIDOR.map((s) => s.vyer.length)).toEqual([4, 2, 6, 9]);
+  it("fördelar vyerna 4 / 3 / 6 / 3 / 5", () => {
+    expect(SIDOR.map((s) => s.vyer.length)).toEqual([4, 3, 6, 3, 5]);
   });
 
   it("bär sidtitlarna", () => {
-    expect(SIDOR.map((s) => s.titel)).toEqual(["Bokföring", "Fakturor och löner", "Bokslut", "Inställningar"]);
+    expect(SIDOR.map((s) => s.titel)).toEqual(["Bokföring", "Fakturor och löner", "Bokslut", "Agenten", "Inställningar"]);
   });
 
   it("ingen titel står två gånger i menyn", () => {
@@ -43,8 +43,12 @@ describe("kartan (testfall 1)", () => {
     expect(new Set(titlar).size).toBe(titlar.length);
   });
 
-  it("en inställningsvy äger ingen tråd: den lånar arbetets", () => {
-    for (const vy of allaVyer().filter((v) => v.sida === "installningar")) {
+  it("bara Agenten och Inställningar är hopfällda", () => {
+    expect(SIDOR.filter((s) => s.hopfalld).map((s) => s.key)).toEqual(["agenten", "installningar"]);
+  });
+
+  it("en vy under Agenten eller Inställningar äger ingen tråd: den lånar arbetets", () => {
+    for (const vy of allaVyer().filter((v) => v.sida === "agenten" || v.sida === "installningar")) {
       expect(vy.key).not.toBe(vy.trad);
     }
   });
@@ -68,7 +72,7 @@ describe("view_key mot serverns lista (testfall 2)", () => {
     expect(viewKeyOf("bocker", 0)).toBe("bocker.verifikationer");
     expect(viewKeyOf("bocker", 1)).toBe("bocker.verifikationer");
     expect(viewKeyOf("betala", 1)).toBe("betala.loner");
-    expect(viewKeyOf("installningar", 1)).toBe("betala.loner");
+    expect(viewKeyOf("betala", 2)).toBe("betala.loner");
     // Granskningen chattar i Översiktens tråd.
     expect(viewKeyOf("bokslut", 5)).toBe("bokslut.rapporter");
     expect(viewKeyOf("bokslut", 6)).toBeUndefined();

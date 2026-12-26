@@ -30,7 +30,7 @@ const DELAR: { omfang: Omfang; titel: string }[] = [
 ];
 
 /**
- * Instruktioner (`installningar.instruktioner`): företagets egna regler till
+ * Instruktioner (`agenten.instruktioner`): företagets egna regler till
  * agenten, en version per sparning — för bokföringen och för faktureringen,
  * en del i taget. Bokföringens del visar också de senaste rättelserna, som
  * är vad reglerna oftast bör lära av. Ingen egen tråd — vyn chattar i

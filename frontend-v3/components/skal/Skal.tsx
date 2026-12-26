@@ -55,7 +55,7 @@ import {
 } from "@/lib/skal/vyer";
 
 /**
- * Skalet: fyra sidor, deras vyer, en rutt.
+ * Skalet: fem sidor, deras vyer, en rutt.
  *
  * Vyn är ett skrolläge och sidan är en navigering. Vypositionen skrivs med
  * history.replaceState så att ett svep inte kostar en post i historiken och
@@ -242,6 +242,8 @@ export function Skal() {
         agent={agent}
         onValjSida={valjSida}
         onValjVy={setVyIndex}
+        onGaTillVy={gaTillVy}
+        antalPerVy={antalPerVy}
         tema={tema}
       />
 
@@ -292,7 +294,7 @@ export function Skal() {
             />
           ) : vy.key === "installningar.sru" ? (
             <SruVy titel={vy.titel} arId={ar === undefined ? undefined : (ar?.id ?? null)} variant={variant} />
-          ) : vy.key === "installningar.instruktioner" ? (
+          ) : vy.key === "agenten.instruktioner" ? (
             <InstruktionerVy titel={vy.titel} variant={variant} />
           ) : vy.key === "bocker.dropzone" ? (
             <DropzoneVy titel={vy.titel} variant={variant} />
@@ -300,15 +302,15 @@ export function Skal() {
             <KontoplanVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.revisionslogg" ? (
             <RevisionsloggVy titel={vy.titel} variant={variant} />
-          ) : vy.key === "installningar.agent" ? (
+          ) : vy.key === "agenten.kostnad" ? (
             <AgentKostnadVy titel={vy.titel} variant={variant} />
-          ) : vy.key === "installningar.modell" ? (
+          ) : vy.key === "agenten.modell" ? (
             <ModellVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.inloggning" ? (
             <InloggningVy titel={vy.titel} variant={variant} />
           ) : vy.key === "installningar.foretaget" ? (
             <ForetagetVy titel={vy.titel} variant={variant} />
-          ) : vy.key === "installningar.anstallda" ? (
+          ) : vy.key === "betala.anstallda" ? (
             <AnstalldaVy titel={vy.titel} variant={variant} onGaTill={gaTillVy} />
           ) : null;
           // Löner bär årets lönebesked att skicka under sina rader.

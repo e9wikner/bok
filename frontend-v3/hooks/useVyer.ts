@@ -97,7 +97,8 @@ export function useVyer(
   const bocker = sida === "bocker" && !!id;
   const betala = sida === "betala" && !!id;
   const bokslut = sida === "bokslut";
-  // Registren och reglerna gäller inget år; frågorna går när Inställningar visas.
+  // Registren och reglerna gäller inget år; frågorna går när sidan visas.
+  const agenten = sida === "agenten";
   const installningar = sida === "installningar";
   const staleTime = 60 * 1000;
 
@@ -153,12 +154,12 @@ export function useVyer(
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   // Dropzonen gäller inget år; frågan går när Böcker visas.
   const dropzone = useDropzoneOversikt(sida === "bocker");
-  // De anställda gäller inget år; frågan går när Inställningar visas. Samma
+  // De anställda gäller inget år; frågan går när Fakturor och löner visas. Samma
   // nyckel som `AnstalldaVy`, så att det är en fråga.
   const anstallda = useQuery({
     queryKey: ANSTALLDA_NYCKEL,
     queryFn: anstalldaApi.lista,
-    enabled: installningar,
+    enabled: sida === "betala",
     staleTime: 30 * 1000,
   });
   // Kontoplanen gäller inget år; frågan går när Inställningar visas. Samma nyckel
@@ -188,7 +189,7 @@ export function useVyer(
   const bokforingsregler = useQuery({
     queryKey: instruktionNyckel("accounting"),
     queryFn: () => instruktionerApi.hamta("accounting"),
-    enabled: installningar,
+    enabled: agenten,
     staleTime: 60 * 1000,
   });
   // Revisionsloggens senaste händelse, till statusraden. Ingen sida av
@@ -203,13 +204,13 @@ export function useVyer(
   const agentkostnad = useQuery({
     queryKey: AGENTKOSTNAD_NYCKEL,
     queryFn: agentkostnadApi.manader,
-    enabled: installningar,
+    enabled: agenten,
     staleTime: 60 * 1000,
   });
   const modell = useQuery({
     queryKey: MODELL_NYCKEL,
     queryFn: modellApi.hamta,
-    enabled: installningar,
+    enabled: agenten,
     staleTime: 30 * 1000,
   });
   const saknar = useQuery({
@@ -426,14 +427,14 @@ export function useVyer(
     // Kontoplanen har sin egen komponent (`KontoplanVy`); här bara statusraden.
     "installningar.kontoplan": statusrad(kontoplanStatus(kontoplan.data, kontoplan.isError)),
     "installningar.revisionslogg": statusrad(revisionsloggStatus(senasteLogg.data, senasteLogg.isError)),
-    "installningar.agent": statusrad(agentkostnadStatus(agentkostnad.data, agentkostnad.isError)),
-    "installningar.modell": statusrad(modellStatus(modell.data, modell.isError)),
+    "agenten.kostnad": statusrad(agentkostnadStatus(agentkostnad.data, agentkostnad.isError)),
+    "agenten.modell": statusrad(modellStatus(modell.data, modell.isError)),
     "installningar.foretaget": statusrad(foretagetStatus(foretaget.data, foretaget.isError)),
     "installningar.inloggning": statusrad(passkeyStatus(passkeys.data, passkeys.isError)),
     // Vyn visar själv statusen för den del som står framme (`InstruktionerVy`).
-    "installningar.instruktioner": statusrad(instruktionStatus(bokforingsregler.data, bokforingsregler.isError)),
+    "agenten.instruktioner": statusrad(instruktionStatus(bokforingsregler.data, bokforingsregler.isError)),
     // Anställda har sin egen komponent (`AnstalldaVy`); här bara statusraden.
-    "installningar.anstallda": {
+    "betala.anstallda": {
       data: {
         ...LADDAR_VY,
         ...(() => {

@@ -2,7 +2,7 @@
 
 The built-in table in `services/llm` goes stale: providers add models every
 month and retire old ones. A logged-in human refreshes the list in
-Inställningar -> Modell; this reads models.dev (the catalogue OpenCode itself
+Agenten -> Modell; this reads models.dev (the catalogue OpenCode itself
 ships, `config.llm_catalog_url`), keeps the models Bok can run, and stores
 them as a refresh (migration 062, append-only). The newest refresh *is* the
 catalogue: a model missing from it can no longer be chosen or run, and a

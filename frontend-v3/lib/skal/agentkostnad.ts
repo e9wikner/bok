@@ -1,5 +1,5 @@
 /**
- * Agentens kostnad och träffsäkerhet (modul `skal`, vyn `installningar.agent`).
+ * Agentens kostnad och träffsäkerhet (modul `skal`, vyn `agenten.kostnad`).
  *
  * Per månad: vad agenten kostade, totalt och per underlag, hur underlagen i
  * passet gick (bokförda utan människa, beslutskort, avstådda), hur många av

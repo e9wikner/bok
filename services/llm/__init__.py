@@ -204,7 +204,7 @@ class UnknownModelError(Exception):
     def __init__(self, model: str) -> None:
         super().__init__(
             f"No price row for model {model!r}. "
-            "Refresh the model list (Inställningar -> Modell) or add one to "
+            "Refresh the model list (Agenten -> Modell) or add one to "
             "services/llm/_MODELS before this model may run."
         )
         self.model = model

@@ -62,9 +62,9 @@ beforeEach(() => {
 });
 
 describe("kartan", () => {
-  it("reglerna är en vy under Inställningar, för bokföringen och faktureringen", () => {
+  it("reglerna är en vy under Agenten, för bokföringen och faktureringen", () => {
     expect(allaVyer().filter((v) => v.titel === "Instruktioner")).toMatchObject([
-      { key: "installningar.instruktioner", sida: "installningar", trad: "bocker.verifikationer" },
+      { key: "agenten.instruktioner", sida: "agenten", trad: "bocker.verifikationer" },
     ]);
   });
 });

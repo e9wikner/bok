@@ -789,7 +789,7 @@ export function lonerVy(lista: Lonekorningar, extra?: LonerExtra): VyData {
         ? "Nettolön per lönebesked"
         : `${antal} · nettolön`,
     sektioner,
-    fot: "Lönerna ställs in och månadens lönebesked skapas under Inställningar → Anställda. Be agenten bokföra lönen, så lägger den fram ett kort. Du bokför med ett tryck i kortet. Arbetsgivardeklarationen bokför agenten själv när kvittensen kommer in.",
+    fot: "Lönerna ställs in och månadens lönebesked skapas under Fakturor och löner → Anställda. Be agenten bokföra lönen, så lägger den fram ett kort. Du bokför med ett tryck i kortet. Arbetsgivardeklarationen bokför agenten själv när kvittensen kommer in.",
   };
 }
 

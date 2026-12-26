@@ -4,13 +4,37 @@ import userEvent from "@testing-library/user-event";
 import { SidNav } from "@/components/skal/SidNav";
 
 describe("SidNav", () => {
-  it("visar alla sidor och vyer, och markerar den aktiva vyn", () => {
+  it("visar arbetets sidor och vyer, och markerar den aktiva vyn", () => {
     render(<SidNav aktivVy="bocker.resultat" metaPerSida={{}} onValjVy={vi.fn()} />);
-    for (const titel of ["Balansräkning", "Resultaträkning", "Verifikationer", "Underlag", "Fakturor", "Löner", "Översikt", "INK2", "Moms", "Årsredovisning", "Företaget", "Kontoplan", "Instruktioner"]) {
+    for (const titel of ["Balansräkning", "Resultaträkning", "Verifikationer", "Underlag", "Fakturor", "Löner", "Översikt", "INK2", "Moms", "Årsredovisning", "Anställda"]) {
       expect(screen.getByRole("button", { name: titel })).toBeInTheDocument();
     }
     expect(screen.getByRole("button", { name: "Resultaträkning" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Balansräkning" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("Agenten och Inställningar är hopfällda tills man öppnar dem", async () => {
+    const user = userEvent.setup();
+    render(<SidNav aktivVy="bocker.balans" metaPerSida={{}} onValjVy={vi.fn()} />);
+    const rubrik = screen.getByRole("button", { name: "Inställningar" });
+    expect(rubrik).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Kontoplan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Modell" })).toBeNull();
+
+    await user.click(rubrik);
+    expect(screen.getByRole("button", { name: "Kontoplan" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Modell" })).toBeNull();
+
+    await user.click(rubrik);
+    expect(screen.queryByRole("button", { name: "Kontoplan" })).toBeNull();
+  });
+
+  it("en hopfälld sida öppnas när en av dess vyer blir aktiv, och står kvar öppen", () => {
+    const { rerender } = render(<SidNav aktivVy="bocker.balans" metaPerSida={{}} onValjVy={vi.fn()} />);
+    rerender(<SidNav aktivVy="agenten.modell" metaPerSida={{}} onValjVy={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Modell" })).toHaveAttribute("aria-current", "page");
+    rerender(<SidNav aktivVy="bocker.balans" metaPerSida={{}} onValjVy={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Modell" })).toBeInTheDocument();
   });
 
   it("visar serverns metarad ordagrant och väntar-pricken", () => {

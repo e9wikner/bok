@@ -124,9 +124,9 @@ beforeEach(() => {
 });
 
 describe("kartan", () => {
-  it("är en vy under Inställningar", () => {
-    expect(allaVyer().find((v) => v.key === "installningar.modell")).toMatchObject({
-      sida: "installningar",
+  it("är en vy under Agenten", () => {
+    expect(allaVyer().find((v) => v.key === "agenten.modell")).toMatchObject({
+      sida: "agenten",
       slug: "modell",
     });
   });

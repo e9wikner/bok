@@ -17,6 +17,18 @@ import {
 
 export const SKAL_RUTT = "/";
 
+/**
+ * Vyer som låg under Inställningar och har flyttat, på sin gamla slug. En
+ * sparad länk landar på den nya platsen.
+ */
+const FLYTTADE: Readonly<Record<string, readonly [Sidnyckel, string]>> = {
+  kunder: ["betala", "fakturor"], // Kunder och artiklar står i Fakturor.
+  anstallda: ["betala", "anstallda"],
+  instruktioner: ["agenten", "instruktioner"],
+  modell: ["agenten", "modell"],
+  agent: ["agenten", "kostnad"],
+};
+
 export interface Position {
   sida: Sidnyckel;
   vy: Vy;
@@ -34,9 +46,9 @@ export function lasPosition(
   sidaParam?: string | null,
   vyParam?: string | null
 ): Position {
-  // Kunder och artiklar låg under Inställningar; de står nu i Fakturor.
-  if (sidaParam === "installningar" && vyParam === "kunder") {
-    return { sida: "betala", vy: vyMedSlug("betala", "fakturor") ?? forstaVyn("betala") };
+  if (sidaParam === "installningar" && vyParam && Object.hasOwn(FLYTTADE, vyParam)) {
+    const [nySida, slug] = FLYTTADE[vyParam];
+    return { sida: nySida, vy: vyMedSlug(nySida, slug) ?? forstaVyn(nySida) };
   }
   const sida: Sidnyckel = arSidnyckel(sidaParam) ? sidaParam : "bocker";
   const vy = vyMedSlug(sida, vyParam) ?? forstaVyn(sida);

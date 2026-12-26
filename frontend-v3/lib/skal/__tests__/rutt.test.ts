@@ -31,6 +31,15 @@ describe("fallback i URL:en (testfall 4)", () => {
     expect(lasPosition("installningar", "kunder")).toMatchObject({ sida: "betala", vy: { key: "betala.fakturering" } });
   });
 
+  it("en länk till en vy som flyttat från Inställningar landar på den nya platsen", () => {
+    const nyckel = (slug: string) => lasPosition("installningar", slug).vy.key;
+    expect(nyckel("anstallda")).toBe("betala.anstallda");
+    expect(nyckel("instruktioner")).toBe("agenten.instruktioner");
+    expect(nyckel("modell")).toBe("agenten.modell");
+    expect(nyckel("agent")).toBe("agenten.kostnad");
+    expect(nyckel("constructor")).toBe("installningar.foretaget");
+  });
+
   it("en adress till en vy som flyttat eller gått upp i en annan landar på sidans första vy", () => {
     expect(lasPosition("bocker", "kontoplan").vy.key).toBe("bocker.verifikationer");
     expect(lasPosition("bokslut", "uppgifter").vy.key).toBe("bokslut.rapporter");

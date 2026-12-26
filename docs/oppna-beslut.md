@@ -45,7 +45,7 @@ Det här är kontroller, inte beslut. De kräver en människa, och den första e
 4. **Intagspasset körs bara manuellt.** Schemaläggning (t.ex. var femtonde minut med
    tomkö-kontroll) ska läggas på när ett pass kostnad och träffsäkerhet är mätta.
    `agent_runs.trigger` har redan `'schedule'`. Siffrorna finns nu per månad under
-   Inställningar → Agentens kostnad (`GET /agent/stats`, `services/agent_stats.py`, #79):
+   Agenten → Kostnad (`GET /agent/stats`, `services/agent_stats.py`, #79):
    kostnad totalt och per underlag, andel bokfört utan människa, beslutskort och
    avståenden, senare rättelser och modell. Samma siffror underbygger punkt 1.
 5. **Påminnelse om gamla kompletteringar.** Designen vill ha en. Det hör ihop med punkt 4.
@@ -208,7 +208,8 @@ Beteendet är inte ändrat. Det här är iakttagelser.
   i Löner och årsredovisningens uppgifter på Bokslutets översikt, där också SIE4-filen laddas ner. Ett formulär för att skriva en verifikation
   för hand följer inte med: agenten lägger fram utkastet och en människa postar det. Fakturor
   skrivs däremot i ett formulär i Fakturor (F2), och Kunder och artiklar står där i stället för
-  under Inställningar.
+  under Inställningar. Anställda flyttade till Fakturor och löner i december 2026, och Instruktioner,
+  Modell och Kostnad till den egna sidan Agenten.
 - **Fakturering** är skrivvy sedan F1. En faktura blir till när en inloggad människa utfärdar
   ett utkast (`POST /invoice-drafts/{id}/issue`): ett eget ur formuläret i Fakturor, eller ett
   som agenten lagt fram i tråden. En betalning registreras från fakturans rad och bokförs mot

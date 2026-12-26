@@ -19,7 +19,7 @@ import {
 } from "@/lib/skal/agentkostnad";
 
 /**
- * Agentens kostnad (`installningar.agent`): vad agenten kostar och hur ofta den
+ * Agentens kostnad (`agenten.kostnad`): vad agenten kostar och hur ofta den
  * har rätt, månad för månad, nyast först. Bara läsning; servern räknar
  * siffrorna. Ingen egen tråd — den chattar i Verifikationers.
  */

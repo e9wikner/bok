@@ -12,7 +12,7 @@ innehåller företagets böcker och underlag och får aldrig checkas in.
 
 ## Köra igen med nya modeller
 
-Det enklaste är Inställningar → Modell:
+Det enklaste är Agenten → Modell:
 
 1. **Uppdatera modellistan.** Den hämtas från models.dev, katalogen som
    OpenCode själv använder, med Zen och Go. Nya modeller blir valbara och de
@@ -110,7 +110,7 @@ Konto 7210 skapades för D5.
 Ögonblicksbilden `2026-10-06` (instruktioner v5, 26 fall, 20 med verifierat
 facit) gav deepseek-v4.1-flash och qwen3.8-flash 24 rätt var. Under v4 fick
 bästa modellen 14 rätt. deepseek-v4.1-flash är reservmodellen i `config.py`;
-vilken modell som körs väljs i Inställningar → Modell.
+vilken modell som körs väljs i Agenten → Modell.
 
 Nästa steg, när arbetet tas upp igen:
 

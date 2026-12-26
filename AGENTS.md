@@ -210,7 +210,7 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
   `services/company_info_proposal.py`, migration 042); `PUT /company-info`
   gets `403 human_only` with the API key. `GET` stays readable with the key.
 - **The model and provider are chosen by a human in the frontend, not in the
-  environment.** Inställningar → Modell calls `PUT /api/v1/agent/model`
+  environment.** Agenten → Modell calls `PUT /api/v1/agent/model`
   (`services/llm_selection.py`, migration 061, append-only; the API key gets
   `403 human_only`). The provider is the model id's prefix (OpenCode Zen or
   Go). The newest row wins, with `config.LLM_FALLBACK_MODEL` only as the

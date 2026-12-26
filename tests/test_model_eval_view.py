@@ -1,4 +1,4 @@
-"""The model evaluation is shown and started from Inställningar -> Modell
+"""The model evaluation is shown and started from Agenten -> Modell
 (`services/model_eval.py`, `GET/POST /api/v1/agent/model-eval`)."""
 
 import argparse

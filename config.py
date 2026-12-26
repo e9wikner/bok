@@ -117,7 +117,7 @@ class Settings(BaseSettings):
     # ships; its `opencode` and `opencode-go` entries are Zen and Go.
     llm_catalog_url: str = os.getenv("LLM_CATALOG_URL", "https://models.dev/api.json")
     # The model evaluation's snapshots (scripts/model_eval.py), read and run
-    # from Inställningar -> Modell. They hold the company's books, so the
+    # from Agenten -> Modell. They hold the company's books, so the
     # folder lives outside the repo; absent means no benchmark to show.
     model_eval_dir: str = os.getenv("MODEL_EVAL_DIR", "/srv/appdata/bok/model-eval")
     # The caps. Checked between source documents and between

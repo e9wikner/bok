@@ -23,7 +23,7 @@ import {
 } from "@/lib/skal/modell";
 
 /**
- * Modell (`installningar.modell`): vilken leverantör och modell agenten kör på,
+ * Modell (`agenten.modell`): vilken leverantör och modell agenten kör på,
  * för passet och för trådarna. Valet sparas av en inloggad människa; en tråd
  * som redan finns byter modell från nästa tur. Ingen egen tråd.
  *

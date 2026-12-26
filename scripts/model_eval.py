@@ -22,7 +22,7 @@ expected rows. The live books are only ever read, never written.
     # 4. Report (also written to <snapshot>/report.md)
     venv/bin/python scripts/model_eval.py report --snapshot 2026-10-01
 
-A new model must be in the model list: refresh it in Inställningar ->
+A new model must be in the model list: refresh it in Agenten ->
 Modell (or add a row to `services/llm/_MODELS`); then run step 3 with its id
 against the same snapshot. `run` reads the list in force from the live books
 (`--live-db`), or from `--catalog-json`, which is how the Modell view starts

@@ -1,7 +1,7 @@
 /**
  * Sid- och vykartan (modul `skal`).
  *
- * Skalets enda sanning om vad som finns: fyra sidor och deras vyer.
+ * Skalets enda sanning om vad som finns: fem sidor och deras vyer.
  *
  * `view_key` är samma sju nycklar som servern validerar mot i
  * Listan är SLUTEN: en okänd nyckel ger 404 på servern,
@@ -11,7 +11,7 @@
  * typfel.
  */
 
-export type Sidnyckel = "bocker" | "betala" | "bokslut" | "installningar";
+export type Sidnyckel = "bocker" | "betala" | "bokslut" | "agenten" | "installningar";
 
 export type ViewKey =
   | "bocker.balans"
@@ -52,28 +52,36 @@ export type Dropzonevy = "bocker.dropzone";
  * hör till (`trad`). Servern känner inte nycklarna.
  *
  * - Företaget: företagets uppgifter och det som står på fakturan.
- * - Anställda: lön, skatt och avgift, och där månadens lönebesked skapas.
  * - Kontoplan, och SRU-kopplingen (vilket INK2R-fält varje konto summeras till).
- * - Instruktioner: företagets regler till agenten, för bokföringen och för
- *   faktureringen.
  * - Revisionslogg: behandlingshistoriken.
- * - Agentens kostnad: vad agenten kostar och hur ofta den har rätt, per månad.
- * - Modell: vilken leverantör och modell agenten kör på.
  * - Inloggning: passkeys (Face ID, Touch ID) i stället för lösenordet.
  */
 export type Installningsvy =
   | "installningar.foretaget"
-  | "installningar.anstallda"
   | "installningar.kontoplan"
   | "installningar.sru"
-  | "installningar.instruktioner"
   | "installningar.revisionslogg"
-  | "installningar.agent"
-  | "installningar.modell"
   | "installningar.inloggning";
 
+/**
+ * Anställda: lön, skatt och avgift, och där månadens lönebesked skapas. Står
+ * bredvid Löner och chattar i dess tråd. Servern känner inte nyckeln.
+ */
+export type Anstalldavy = "betala.anstallda";
+
+/**
+ * Agenten: det en människa styr agenten med och bedömer den på. Ingen egen
+ * tråd; servern känner inte nycklarna.
+ *
+ * - Instruktioner: företagets regler till agenten, för bokföringen och för
+ *   faktureringen.
+ * - Modell: vilken leverantör och modell agenten kör på.
+ * - Kostnad: vad agenten kostar och hur ofta den har rätt, per månad.
+ */
+export type Agentvy = "agenten.instruktioner" | "agenten.modell" | "agenten.kostnad";
+
 /** En vy i navigeringen: en trådvy, en bokslutsdel eller en vy med egen komponent. */
-export type Vynyckel = ViewKey | BokslutDel | Granskningsvy | Dropzonevy | Installningsvy;
+export type Vynyckel = ViewKey | BokslutDel | Granskningsvy | Dropzonevy | Anstalldavy | Agentvy | Installningsvy;
 
 export interface Vy {
   readonly key: Vynyckel;
@@ -89,6 +97,8 @@ export interface Sida {
   readonly key: Sidnyckel;
   readonly titel: string;
   readonly vyer: readonly Vy[];
+  /** Används sällan: sidonavigeringen visar bara rubriken tills den öppnas. */
+  readonly hopfalld?: boolean;
 }
 
 const vy = (sida: Sidnyckel, slug: string, titel: string, trad?: ViewKey, key?: Vynyckel): Vy => {
@@ -97,10 +107,11 @@ const vy = (sida: Sidnyckel, slug: string, titel: string, trad?: ViewKey, key?: 
 };
 
 /**
- * Fyra sidor. De tre första är arbetet, i den ordning det görs: bokföra,
- * fakturera och betala lön, göra bokslut. Den fjärde är det som ställs in en
- * gång. Sidnycklarna `bocker`, `betala` och `bokslut` är serverns
- * (`GET /overview`); `installningar` finns bara här.
+ * Fem sidor. De tre första är arbetet, i den ordning det görs: bokföra,
+ * fakturera och betala lön, göra bokslut. De två sista är det som ändras
+ * sällan: hur agenten arbetar, och det som ställs in en gång. Sidnycklarna
+ * `bocker`, `betala` och `bokslut` är serverns (`GET /overview`); `agenten`
+ * och `installningar` finns bara här.
  */
 export const SIDOR: readonly Sida[] = Object.freeze([
   Object.freeze({
@@ -119,6 +130,7 @@ export const SIDOR: readonly Sida[] = Object.freeze([
     vyer: Object.freeze([
       vy("betala", "fakturor", "Fakturor", "betala.fakturering", "betala.fakturering"),
       vy("betala", "loner", "Löner"),
+      vy("betala", "anstallda", "Anställda", "betala.loner"),
     ]),
   }),
   Object.freeze({
@@ -136,17 +148,24 @@ export const SIDOR: readonly Sida[] = Object.freeze([
     ]),
   }),
   Object.freeze({
+    key: "agenten" as const,
+    titel: "Agenten",
+    hopfalld: true,
+    vyer: Object.freeze([
+      vy("agenten", "instruktioner", "Instruktioner", "bocker.verifikationer"),
+      vy("agenten", "modell", "Modell", "bocker.verifikationer"),
+      vy("agenten", "kostnad", "Kostnad", "bocker.verifikationer"),
+    ]),
+  }),
+  Object.freeze({
     key: "installningar" as const,
     titel: "Inställningar",
+    hopfalld: true,
     vyer: Object.freeze([
       vy("installningar", "foretaget", "Företaget", "betala.fakturering"),
-      vy("installningar", "anstallda", "Anställda", "betala.loner"),
       vy("installningar", "kontoplan", "Kontoplan", "bocker.verifikationer"),
       vy("installningar", "sru", "SRU-koppling", "bokslut.rapporter"),
-      vy("installningar", "instruktioner", "Instruktioner", "bocker.verifikationer"),
       vy("installningar", "revisionslogg", "Revisionslogg", "bocker.verifikationer"),
-      vy("installningar", "agent", "Agentens kostnad", "bocker.verifikationer"),
-      vy("installningar", "modell", "Modell", "bocker.verifikationer"),
       vy("installningar", "inloggning", "Inloggning", "bocker.verifikationer"),
     ]),
   }),

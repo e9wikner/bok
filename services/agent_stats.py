@@ -1,6 +1,6 @@
 """The agent's cost and accuracy per month (#79).
 
-`GET /api/v1/agent/stats` and the view `installningar.agent` read this. The
+`GET /api/v1/agent/stats` and the view `agenten.kostnad` read this. The
 figures are counted here, on the server, so the web only shows them.
 
 Every month that has a run or a posting gets a row, newest first:

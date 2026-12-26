@@ -26,7 +26,7 @@ one-time setup that does need an admin shell.
 | `/srv/appdata/bok/review.key` | **Not in git.** Only `BOKFOERING_REVIEW_KEY`'s value, on one line, `mode 600`, for a reviewing agent (see "The review key" below). `deploy.sh` writes it from `bok.env` when the variable is set and removes it when it is not. |
 | `/srv/appdata/bok/backups/` | Database copies `deploy.sh` takes before starting new code. The five newest are kept. |
 | `/srv/appdata/bok/dropzone` | The folder intake. `deploy.sh` creates it and its folders — see "Folder intake" below. |
-| `/srv/appdata/bok/model-eval` | The model evaluation's snapshots (`docs/modellutvardering.md`), mounted at `/app/model-eval`. Inställningar → Modell shows the results and starts runs; `deploy.sh` creates it, mode 700. Holds copies of the books. |
+| `/srv/appdata/bok/model-eval` | The model evaluation's snapshots (`docs/modellutvardering.md`), mounted at `/app/model-eval`. Agenten → Modell shows the results and starts runs; `deploy.sh` creates it, mode 700. Holds copies of the books. |
 
 ## One-time setup (admin / `rsw` shell)
 
@@ -110,7 +110,7 @@ Everything below is off or defaulted when absent.
 | `LLM_BASE_URL` | `https://opencode.ai/zen/v1` | The OpenCode Zen gateway, for `opencode/…` models. |
 | `LLM_GO_BASE_URL` | `https://opencode.ai/zen/go/v1` | The OpenCode Go gateway, for `opencode-go/…` models. The model id's prefix picks the gateway, so both can be used side by side. |
 | `LLM_GO_API_KEY` | empty | Key for the Go gateway. When it is empty, `LLM_API_KEY` is used. |
-| `LLM_DEFAULT_MODEL` | *(no longer read)* | The model is chosen in Inställningar → Modell. A value left here is carried over once: on the first start with no model chosen, if it has a row in `services/llm/__init__.py`, it becomes the choice (shown as "vald av LLM_DEFAULT_MODEL"). After that the server ignores it and logs a warning at every start; remove the line. |
+| `LLM_DEFAULT_MODEL` | *(no longer read)* | The model is chosen in Agenten → Modell. A value left here is carried over once: on the first start with no model chosen, if it has a row in `services/llm/__init__.py`, it becomes the choice (shown as "vald av LLM_DEFAULT_MODEL"). After that the server ignores it and logs a warning at every start; remove the line. |
 | `AGENT_DAILY_BUDGET_ORE` | *(unset)* | Optional daily spend cap in öre, e.g. `5000` for 50 kr. The agent pauses when it is reached. Unset or empty: no cap. |
 | `AGENT_MAX_OUTPUT_TOKENS_PER_ITEM`, `AGENT_MAX_TOKENS_PER_TURN` | *(unset)* | Optional token caps: cumulative output per document or thread turn, and output per model call. Unset or empty: no cap (a Messages-protocol model still gets `max_tokens` 32000, which that protocol requires). |
 | `AGENT_MAX_ITEMS_PER_PASS`, `AGENT_MAX_TOOL_TURNS_PER_ITEM`, `AGENT_THREAD_WINDOW_TOKENS` | `20`, `25`, `12000` | The other caps; see `config.py`. |

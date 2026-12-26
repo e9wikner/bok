@@ -29,7 +29,7 @@ import { lageFarg } from "@/lib/skal/lage";
 import type { Vynyckel } from "@/lib/skal/vyer";
 
 /**
- * Anställda (`installningar.anstallda`): där lönerna ställs in.
+ * Anställda (`betala.anstallda`): där lönerna ställs in.
  *
  * De anställda med sin månadslön, skatt och arbetsgivaravgift, ett formulär
  * för en ny anställd och knapparna som skapar månadens lönebesked. "Skapa

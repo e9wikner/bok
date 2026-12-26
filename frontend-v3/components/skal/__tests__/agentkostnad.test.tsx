@@ -63,11 +63,11 @@ beforeEach(() => {
 });
 
 describe("kartan", () => {
-  it("är en vy under Inställningar som chattar i Verifikationers tråd", () => {
-    const vy = allaVyer().find((v) => v.key === "installningar.agent");
+  it("är en vy under Agenten som chattar i Verifikationers tråd", () => {
+    const vy = allaVyer().find((v) => v.key === "agenten.kostnad");
     expect(vy).toMatchObject({
-      sida: "installningar",
-      slug: "agent",
+      sida: "agenten",
+      slug: "kostnad",
       trad: "bocker.verifikationer",
     });
   });
@@ -133,7 +133,7 @@ describe("vyn", () => {
           new QueryClient({ defaultOptions: { queries: { retry: false } } })
         }
       >
-        <AgentKostnadVy titel="Agentens kostnad" variant="desktop" />
+        <AgentKostnadVy titel="Kostnad" variant="desktop" />
       </QueryClientProvider>,
     );
 

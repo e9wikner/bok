@@ -5,7 +5,7 @@ import { PrickNav } from "@/components/skal/PrickNav";
 import { SidVaeljare, type SidMeta } from "@/components/skal/SidVaeljare";
 import type { Tema } from "@/components/skal/TemaVaxel";
 import type { AgentStatus as AgentStatusData } from "@/lib/skal/api";
-import type { Sida, Sidnyckel, Vy } from "@/lib/skal/vyer";
+import type { Sida, Sidnyckel, ViewKey, Vy, Vynyckel } from "@/lib/skal/vyer";
 
 /**
  * Headern. Desktop 62, mobil 56 (README.md §Mått — fasta värden).
@@ -77,6 +77,8 @@ export function Header({
   agent,
   onValjSida,
   onValjVy,
+  onGaTillVy,
+  antalPerVy,
   tema,
 }: {
   variant: "desktop" | "mobil";
@@ -92,6 +94,10 @@ export function Header({
   agent?: AgentStatusData;
   onValjSida: (s: Sidnyckel) => void;
   onValjVy: (index: number) => void;
+  /** En vy på vilken sida som helst, ur sidväljarens lista. */
+  onGaTillVy: (key: Vynyckel) => void;
+  /** Serverns antal som väntar per vy, i året som visas. */
+  antalPerVy?: Partial<Record<ViewKey, number>>;
   /** Mobilen har ingen sidonavigering; växeln ligger i sidmenyn. */
   tema?: Tema;
 }) {
@@ -105,7 +111,16 @@ export function Header({
         style={{ position: "relative", zIndex: 6 }}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <SidVaeljare aktiv={sida.key} metaPerSida={metaPerSida} onValj={onValjSida} variant="mobil" tema={tema} />
+          <SidVaeljare
+            aktiv={sida.key}
+            aktivVy={aktivVy.key}
+            metaPerSida={metaPerSida}
+            antalPerVy={antalPerVy}
+            onValj={onValjSida}
+            onValjVy={onGaTillVy}
+            variant="mobil"
+            tema={tema}
+          />
           {/* Mobilen har inte plats för hela årsraden: väljaren visar bara
               året, och listan som öppnas bär periodläget. */}
           {arsval && arsval.alternativ.length > 0 && <ArsValjare arsval={arsval} variant="mobil" />}

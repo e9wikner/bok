@@ -632,7 +632,7 @@ Löner sätts upp i samtalet när användaren ber om det:
     Bokför aldrig mot en utbetalning med ett annat belopp än nettolönen.
   - Användaren kan bara bokföra genom kortet, inte genom att svara i text. Ett
     ja i fritext betyder att du lägger fram kortet igen.
-  - Har användaren slagit på automatisk lönebokföring (Inställningar →
+  - Har användaren slagit på automatisk lönebokföring (Fakturor och löner →
     Anställda) skapar och bokför servern månadens lönebesked på lönedagen, och
     användaren kan göra samma sak i efterhand med en knapp. Du kan inte göra
     något av det. Ett sådant lönebesked är redan bokfört
