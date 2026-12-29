@@ -421,6 +421,10 @@ def get_agent_status(
     # The intake pass first, then a turn in any thread: both are the agent
     # at work, and the mode is global.
     activity = worker.current_activity or get_broker().live_activity()
+    # Between two items the pass has no activity of its own, but it is still
+    # running: without this a poll landing there answered `vilande`.
+    if activity is None and runner_status["pass_in_progress"]:
+        activity = "processing"
     return AgentStatusResponse(
         state=agent_state(activity, paused_reason),
         since=current_run_row.started_at if current_run_row else None,

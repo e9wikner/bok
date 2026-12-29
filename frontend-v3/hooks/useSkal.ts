@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { AGENTSTATUS_NYCKEL } from "@/lib/chattyta/api";
 import { skalApi } from "@/lib/skal/api";
 
 /**
@@ -31,13 +32,18 @@ export function useOverview(arId: string | null = null) {
  * `retry: false`: går anropet inte fram ska `AgentStatus` visa ingenting —
  * aldrig "pausad". Pausad är ett riktigt läge med en orsak, och att gissa
  * det ur ett nätverksfel vore en lögn i produkttonen.
+ *
+ * Var femte sekund: ett svar eller ett pass kan vara över på några sekunder,
+ * och med glesare frågor syntes det aldrig. Frågorna står still medan fliken
+ * är dold, så läget läses om direkt när den visas igen.
  */
 export function useAgentStatus() {
   return useQuery({
-    queryKey: ["agent-status"],
+    queryKey: AGENTSTATUS_NYCKEL,
     queryFn: skalApi.getAgentStatus,
-    staleTime: 15 * 1000,
-    refetchInterval: 30 * 1000,
+    staleTime: 0,
+    refetchInterval: 5 * 1000,
+    refetchOnWindowFocus: "always",
     retry: false,
   });
 }

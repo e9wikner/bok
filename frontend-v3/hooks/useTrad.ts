@@ -24,6 +24,7 @@ import {
   hamtaTrad,
   LONER_NYCKEL,
   nollstallTrad,
+  AGENTSTATUS_NYCKEL,
   OVERVIEW_NYCKEL,
   skickaMeddelande,
   VOUCHERS_NYCKEL,
@@ -164,6 +165,11 @@ export function useTrad(
   const paHandelse = useCallback(
     (h: SseHandelse) => {
       dispatch({ typ: "handelse", handelse: h });
+      // Headerns agentläge tänds och släcks med svaret. Inte vid
+      // `message.delta`, som kommer en gång per textbit.
+      if (h.event === "message.created" || h.event === "message.completed") {
+        void qc.invalidateQueries({ queryKey: AGENTSTATUS_NYCKEL });
+      }
       if (h.event === "view.changed") {
         // En koppling (flode-underlag §9.3) blir `Nyss kopplad` i vyn. Före
         // invalideringen: raden tas ur listorna som de ser ut nu.

@@ -686,6 +686,9 @@ export async function utfardaFaktura(draftId: string): Promise<UtfardaUtfall> {
  */
 export const OVERVIEW_NYCKEL = ["overview"] as const;
 
+/** Headerns `useAgentStatus`. `useTrad` invaliderar den när ett svar börjar och slutar. */
+export const AGENTSTATUS_NYCKEL = ["agent-status"] as const;
+
 /**
  * Roten för varje beslutsfråga: C6:s status per vy (`status=all`) och C8:s
  * märke (`status=open`). De lägger sina nycklar UNDER den här roten, t.ex.

@@ -3695,6 +3695,27 @@ class TestAgentStatusState:
         assert body["state"] == "postar"
         assert body["paused_reason"] is None
 
+    def test_a_pass_between_two_items_is_still_working(
+        self, client, auth_headers, monkeypatch
+    ):
+        """The worker clears its activity after each item; the pass goes on."""
+        monkeypatch.setattr(settings, "agent_runtime_enabled", True)
+        runner = get_runner()
+        monkeypatch.setattr(type(runner), "running", property(lambda self: True))
+        monkeypatch.setattr(get_worker(), "current_activity", None)
+
+        monkeypatch.setattr(runner, "_pass_in_progress", True)
+        body = client.get(STATUS_URL, headers=auth_headers).json()
+        assert body["state"] == "arbetar"
+        assert body["current_task"] == "processing"
+
+        monkeypatch.setattr(get_worker(), "current_activity", "posta_verifikation")
+        assert client.get(STATUS_URL, headers=auth_headers).json()["state"] == "postar"
+
+        monkeypatch.setattr(get_worker(), "current_activity", None)
+        monkeypatch.setattr(runner, "_pass_in_progress", False)
+        assert client.get(STATUS_URL, headers=auth_headers).json()["state"] == "vilande"
+
     def test_a_turn_in_a_thread_is_the_agent_working(
         self, client, auth_headers, monkeypatch
     ):

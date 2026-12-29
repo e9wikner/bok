@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextType } from "@/hooks/useAuth";
 import { useTrad } from "@/hooks/useTrad";
 import {
+  AGENTSTATUS_NYCKEL,
   BESLUT_NYCKEL,
   DRAFTS_NYCKEL,
   OVERVIEW_NYCKEL,
@@ -381,6 +382,17 @@ describe("useTrad — invalidering av frågorna (§6.3, §7)", () => {
   const nycklar = (spion: { mock: { calls: unknown[][] } }) =>
     spion.mock.calls.map((c) => (c[0] as { queryKey: unknown }).queryKey);
 
+  it("agentläget läses om när svaret börjar och slutar, inte för varje textbit", async () => {
+    const { spion } = await medStrom();
+    const antal = () => nycklar(spion).filter((n) => n === AGENTSTATUS_NYCKEL).length;
+    sand("message.created", { id: "stream:r-1", type: "agent_text", actor: "agent", run_id: "r-1" });
+    expect(antal()).toBe(1);
+    sand("message.delta", { id: "stream:r-1", text: "Hej" });
+    expect(antal()).toBe(1);
+    sand("message.completed", agent("p-9", 9, "Hej", "r-1"));
+    expect(antal()).toBe(2);
+  });
+
   it("view.changed invaliderar overview- och beslutsfrågorna", async () => {
     const { spion } = await medStrom();
     sand("view.changed", {
@@ -460,11 +472,11 @@ describe("useTrad — invalidering av frågorna (§6.3, §7)", () => {
     }
   );
 
-  it("message.completed av agent_text och deltan invaliderar ingenting", async () => {
+  it("message.completed av agent_text och deltan invaliderar inget utom agentläget", async () => {
     const { spion } = await medStrom();
     sand("message.delta", { id: "streaming-r-1", text: "x" });
     sand("message.completed", agent("p-1", 1, "x", "r-1"));
-    expect(spion).not.toHaveBeenCalled();
+    expect(nycklar(spion)).toEqual([AGENTSTATUS_NYCKEL]);
   });
 });
 
