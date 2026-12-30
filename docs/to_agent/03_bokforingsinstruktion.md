@@ -251,7 +251,10 @@ Använd företagets faktiska kontoplan från API:t. Följande är vanliga BAS-m�
 men ska inte användas om kontot saknas eller företagets instruktion säger annat:
 saknas det BAS-konto som underlaget kräver, lägg upp det med `skapa_konto`
 (utifrån: `POST /api/v1/accounts`) med BAS-namnet, i stället för att bokföra på
-ett närliggande konto. Ett befintligt konto ändras aldrig.
+ett närliggande konto. Är namnet på ett befintligt konto fel, rätta det när
+användaren ber om det med `andra_kontonamn` (utifrån:
+`PATCH /api/v1/accounts/{code}` med `name`). Bara namnet kan ändras, inte
+kontotyp, momskod eller SRU-kod.
 
 - `1510` Kundfordringar
 - `1930` Företagskonto/bank

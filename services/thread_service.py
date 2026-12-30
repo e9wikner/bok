@@ -143,6 +143,7 @@ _TRACE_LABELS = {
     "las_saldon": "saldona lästa",
     "las_bokslut": "bokslutet läst",
     "foresla_bokslutsposter": "bokslutspost framlagd",
+    "andra_kontonamn": "kontonamn ändrat",
 }
 
 

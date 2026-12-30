@@ -1121,6 +1121,8 @@ class TestThreadToolSurface:
         exceptions = {
             "andra_fakturautkast": {"andra"},
             "uppdatera_instruktioner": {"uppdatera"},
+            # Corrects a name in the kontoplan; vouchers refer to the code.
+            "andra_kontonamn": {"andra"},
         }
         for tool in client.calls[0]["tools"]:
             lowered = tool["name"].lower()

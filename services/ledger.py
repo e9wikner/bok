@@ -637,9 +637,8 @@ class LedgerService:
 
         The kontoplan is not räkenskapsinformation the way a posted voucher
         is: adding an account changes no balance and no voucher, so the
-        agent may do it. An existing code is never overwritten -- the
-        account's name and type are what earlier vouchers were booked
-        against.
+        agent may do it. An existing code is never overwritten; its name
+        is corrected with `rename_account`.
         """
         from domain.invoice_validation import VATCalculator
 
@@ -696,6 +695,38 @@ class LedgerService:
                 "active": active,
             },
         )
+        return account
+
+    def rename_account(self, code: str, name: str, actor: str = "system") -> Account:
+        """Correct an account's name, audit-logged with the old and the new.
+
+        Only the name: vouchers refer to the code, so no posting or balance
+        changes. The type, VAT code and SRU code decide where the balances
+        end up in the reports and the declarations, and stay as they are.
+        """
+        from db.database import db
+
+        code = code.strip()
+        name = name.strip()
+        if not name:
+            raise ValidationError("invalid_account_name", "Kontot behöver ett namn")
+        account = self.accounts.get(code)
+        if account is None:
+            raise ValidationError("account_not_found", f"Konto {code} finns inte")
+        if account.name == name:
+            return account
+
+        with db.transaction():
+            self.accounts.rename(code, name)
+            self.audit.log(
+                entity_type="account",
+                entity_id=code,
+                action=AuditAction.UPDATED.value,
+                actor=actor,
+                payload={"old_name": account.name, "name": name},
+                _commit=False,
+            )
+        account.name = name
         return account
 
     def lock_period(self, period_id: str, actor: str = "system") -> Period:

@@ -314,6 +314,15 @@ class SkapaKontoArgs(BaseModel):
     sru_code: Optional[str] = None
 
 
+class AndraKontonamnArgs(BaseModel):
+    """Rätta namnet på ett befintligt konto."""
+
+    code: str = Field(..., description="Kontots kod i kontoplanen")
+    name: str = Field(
+        ..., min_length=1, max_length=200, description="Hela det nya namnet"
+    )
+
+
 class LasPerioderArgs(BaseModel):
     """Läs perioder -- öppna och/eller låsta, med `locked_by`/`locked_at`."""
 
@@ -1117,6 +1126,30 @@ def _run_skapa_konto(
         vat_code=args.vat_code,
         sru_code=args.sru_code,
         actor=actor,
+    )
+    return _account_dict(account)
+
+
+def _run_andra_kontonamn(
+    args: AndraKontonamnArgs,
+    *,
+    actor: str,
+    capabilities: LLMCapabilities,
+    idempotency_key: Optional[str] = None,
+    tool_context: Optional[Mapping[str, Any]] = None,
+) -> dict:
+    """Thread only: a name is corrected when the user asks for it, never
+    because an underlag in the intake pass says so."""
+    if (tool_context or {}).get("thread") is None:
+        raise ValidationError(
+            code="rename_requires_thread",
+            message="andra_kontonamn can only be called from a thread turn",
+            details="An account is renamed when the user asks in a conversation.",
+        )
+    from services.ledger import LedgerService
+
+    account = LedgerService().rename_account(
+        code=args.code, name=args.name, actor=actor
     )
     return _account_dict(account)
 
@@ -3081,8 +3114,9 @@ _TOOL_SPECS: tuple[tuple[str, str, type[BaseModel], _ToolHandler], ...] = (
         "skapa_konto",
         "Lägg upp ett nytt konto i kontoplanen när underlaget kräver ett "
         "BAS-konto som saknas (läs kontoplanen först). Fyrsiffrig kod och "
-        "BAS-namnet, typ efter kontoklassen. Ett befintligt konto ändras "
-        "aldrig: finns koden får du account_exists. Bokför ingenting.",
+        "BAS-namnet, typ efter kontoklassen. Finns koden får du "
+        "account_exists; ett fel namn rättas med andra_kontonamn. Bokför "
+        "ingenting.",
         SkapaKontoArgs,
         _run_skapa_konto,
     ),
@@ -3132,6 +3166,18 @@ _TOOL_SPECS: tuple[tuple[str, str, type[BaseModel], _ToolHandler], ...] = (
         "posta_verifikation eller foresla_verifikation. Bara i ett samtal.",
         ForeslaBokslutsposterArgs,
         _run_foresla_bokslutsposter,
+    ),
+    (
+        "andra_kontonamn",
+        "Rätta namnet på ett befintligt konto i kontoplanen när användaren ber "
+        "om det. Bara namnet ändras: kod, kontotyp, momskod och SRU-kod står "
+        "kvar, liksom alla verifikationer och saldon. Det nya namnet syns även "
+        "i tidigare års rapporter, så byt inte till ett namn med en annan "
+        "innebörd än det som är bokfört på kontot. En periodiseringsfond "
+        "(212X) ska ha sitt beskattningsår i namnet. Ett konto per anrop. Bara "
+        "i ett samtal.",
+        AndraKontonamnArgs,
+        _run_andra_kontonamn,
     ),
 )
 
@@ -3186,8 +3232,8 @@ def execute_tool(
     tool_context: Optional[Mapping[str, Any]] = None,
 ) -> Any:
     """Validate and run one model-requested tool call -- one of the
-    forty-three tools in ``_TOOL_SPECS``, the last of them
-    ``foresla_bokslutsposter`` (the thirty-ninth to forty-second the read
+    forty-four tools in ``_TOOL_SPECS``, the last of them
+    ``andra_kontonamn`` (the forty-third ``foresla_bokslutsposter``, the thirty-ninth to forty-second the read
     tools ``las_resultatrakning``, ``las_balansrakning``, ``las_saldon`` and
     ``las_bokslut``, the thirty-eighth ``skapa_konto``, the thirty-seventh ``uppdatera_instruktioner``, the thirty-sixth ``foresla_avtalsbokforing``, the thirty-fifth ``foresla_utlaggskontroll``,
     the thirty-third and thirty-fourth

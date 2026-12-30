@@ -152,6 +152,11 @@ Service-to-service imports are deferred inside methods to avoid import cycles.
   code (25 %: 3011/2610). Payment registration creates a second voucher:
   debit the bank account statements are imported for (else 1930), credit
   1510 (`services/invoice.py::payment_bank_account`).
+- **An account's name can be corrected, nothing else on it.**
+  `LedgerService.rename_account` (the tool `andra_kontonamn`, thread only, and
+  `PATCH /api/v1/accounts/{code}`) audit-logs the old and the new name. Vouchers
+  refer to the code. Type, VAT code and SRU code steer the reports and
+  declarations and have no edit path here.
 - **A salary is booked by a human's press, not by the agent.** The agent
   proposes it as a decision card (`foresla_lonebokforing`,
   `services/payroll_proposal.py`, migration 043); answering such a card, and

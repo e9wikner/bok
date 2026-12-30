@@ -2,8 +2,8 @@
  * Kontoplanen (modul `skal`, vyn `installningar.kontoplan`).
  *
  * BAS-kontona som bokföringen använder, grupperade per kontoklass, med
- * momskod och SRU-kod. Bara läsning: ett konto läggs till av agenten eller
- * genom en SIE4-import. Samma endpoint som den gamla /accounts-sidan
+ * momskod och SRU-kod. Bara läsning: agenten lägger till konton och rättar
+ * namn, och en SIE4-import lägger till. Samma endpoint som den gamla /accounts-sidan
  * (`GET /api/v1/accounts`).
  */
 

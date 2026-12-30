@@ -27,7 +27,8 @@ export function KontoplanVy({ titel, variant }: { titel: string; variant: "deskt
   const { data, isError } = useQuery({
     queryKey: KONTOPLAN_NYCKEL,
     queryFn: kontoplanApi.lista,
-    staleTime: 10 * 60 * 1000,
+    // Agenten kan ha lagt till eller döpt om ett konto sedan vyn sist var öppen.
+    staleTime: 0,
   });
   const [sok, setSok] = useState("");
   const status = kontoplanStatus(data, isError);
@@ -83,7 +84,7 @@ export function KontoplanVy({ titel, variant }: { titel: string; variant: "deskt
         )}
 
         <div className="pt-5 text-[13px] leading-[1.55] text-bok-text-svag [text-wrap:pretty]">
-          Ett konto som saknas läggs till av agenten eller kommer med en SIE4-import.
+          Be agenten lägga till ett konto som saknas eller rätta ett kontonamn. Konton kommer också med en SIE4-import.
         </div>
       </div>
     </div>

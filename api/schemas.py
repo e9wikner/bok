@@ -378,6 +378,14 @@ class CreateAccountRequest(BaseModel):
     active: bool = Field(True, description="Whether account is active")
 
 
+class RenameAccountRequest(BaseModel):
+    """Request to correct an account's name; nothing else can be changed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=1, max_length=200, description="Account name")
+
+
 class AccountResponse(BaseModel):
     """Response model for account."""
 

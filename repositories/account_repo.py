@@ -92,6 +92,12 @@ class AccountRepository:
         return {acc.code: acc for acc in accounts}
 
     @staticmethod
+    def rename(code: str, name: str) -> None:
+        """Set the account's name. Caller commits."""
+        sql = "UPDATE accounts SET name = ?, updated_at = ? WHERE code = ?"
+        db.execute(sql, (name, datetime.now(), code))
+
+    @staticmethod
     def deactivate(code: str) -> bool:
         """Deactivate account."""
         sql = "UPDATE accounts SET active = 0, updated_at = ? WHERE code = ?"

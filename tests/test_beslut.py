@@ -1692,7 +1692,7 @@ class TestBeOmBeslutIsLastInAgentToolDefinitions:
     def test_case_25_be_om_beslut_is_tenth_and_the_first_nine_are_unchanged(self):
         names = [tool["name"] for tool in AGENT_TOOL_DEFINITIONS]
 
-        assert len(names) == 43
+        assert len(names) == 44
         assert names[:9] == self._EXPECTED_FIRST_NINE
         assert names[9] == "be_om_beslut"
         assert names[10:] == [
@@ -1729,6 +1729,7 @@ class TestBeOmBeslutIsLastInAgentToolDefinitions:
             "las_saldon",
             "las_bokslut",
             "foresla_bokslutsposter",
+            "andra_kontonamn",
         ]
 
 
@@ -1776,6 +1777,8 @@ class TestCaseTwentySixAppendOnlyToolSurfaceExtended:
     _NAME_FRAGMENT_EXCEPTIONS = {
         "andra_fakturautkast": {"andra"},
         "uppdatera_instruktioner": {"uppdatera"},
+        # Corrects a name in the kontoplan; vouchers refer to the code.
+        "andra_kontonamn": {"andra"},
     }
 
     def test_case_26_no_tool_name_contains_a_mutate_or_delete_verb(self):

@@ -3,7 +3,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.deps import get_current_actor, get_ledger_service
-from api.schemas import AccountListResponse, AccountResponse, CreateAccountRequest
+from api.schemas import (
+    AccountListResponse,
+    AccountResponse,
+    CreateAccountRequest,
+    RenameAccountRequest,
+)
 from domain.validation import ValidationError
 from services.ledger import LedgerService
 
@@ -79,6 +84,26 @@ def get_account(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Account {code} not found",
+        )
+    return _account_to_response(account)
+
+
+@router.patch("/{code}", response_model=AccountResponse)
+def rename_account(
+    code: str,
+    request: RenameAccountRequest,
+    ledger: LedgerService = Depends(get_ledger_service),
+    actor: str = Depends(get_current_actor),
+):
+    """Correct an account's name. Type, VAT code and SRU code are not changed."""
+    try:
+        account = ledger.rename_account(code=code, name=request.name, actor=actor)
+    except ValidationError as exc:
+        if exc.code != "account_not_found":
+            raise
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error": exc.message, "code": exc.code},
         )
     return _account_to_response(account)
 

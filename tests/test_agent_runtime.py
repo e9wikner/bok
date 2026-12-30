@@ -1142,6 +1142,7 @@ _EXPECTED_TOOL_NAMES = [
     "las_saldon",
     "las_bokslut",
     "foresla_bokslutsposter",
+    "andra_kontonamn",
 ]
 
 #: Names that carry a forbidden fragment by design, and why it is not the
@@ -1154,6 +1155,8 @@ _EXPECTED_TOOL_NAMES = [
 _NAME_FRAGMENT_EXCEPTIONS = {
     "andra_fakturautkast": {"andra"},
     "uppdatera_instruktioner": {"uppdatera"},
+    # Corrects a name in the kontoplan; vouchers refer to the code.
+    "andra_kontonamn": {"andra"},
 }
 
 
@@ -1324,6 +1327,7 @@ class TestAppendOnlyToolSurface:
             "uppdatera_instruktioner",
             "skapa_konto",
             "foresla_bokslutsposter",
+            "andra_kontonamn",
         }
         read_tool_names = set(_EXPECTED_TOOL_NAMES) - write_tool_names
         for tool in AGENT_TOOL_DEFINITIONS:

@@ -59,6 +59,7 @@ export const SKRIVER_ETIKETTER: Readonly<Record<string, string>> = {
   las_saldon: "Läser saldona…",
   las_bokslut: "Läser bokslutet…",
   foresla_bokslutsposter: "Lägger fram bokslutsposten…",
+  andra_kontonamn: "Ändrar kontots namn…",
 };
 
 /**
