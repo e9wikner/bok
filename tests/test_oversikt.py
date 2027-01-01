@@ -421,9 +421,19 @@ def test_overview_has_three_pages_in_order(client, auth_headers, period_id):
 
 
 def test_waiting_is_true_exactly_when_a_counter_is_nonzero(
-    client, auth_headers, period_id
+    client, auth_headers, period_id, monkeypatch
 ):
     """Testfall 11: the server decides waiting, the client counts nothing."""
+
+    class Dag(date):
+        """A day in 2026: once the year has ended, its closing waits too."""
+
+        @classmethod
+        def today(cls):
+            # A plain date: sqlite3 finds its adapters by exact type.
+            return date(2026, 9, 15)
+
+    monkeypatch.setattr("services.overview.date", Dag)
     quiet = _overview(client, auth_headers)
     assert [page["waiting"] for page in quiet["pages"]] == [False, False, False]
 

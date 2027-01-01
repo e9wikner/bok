@@ -84,6 +84,11 @@ def test_db(_migrated_template):
     from services.llm import set_catalog
 
     set_catalog(None)
+    # So is a thread turn in progress: one that a test never completed would
+    # show the agent as working in every later test.
+    from services.thread_stream import get_broker
+
+    get_broker()._inflight.clear()
     # WAL mode leaves -wal/-shm beside the file when a connection on another
     # thread is still open; left behind they filled /tmp (4 MB per test).
     for leftover in (path, f"{path}-wal", f"{path}-shm"):
