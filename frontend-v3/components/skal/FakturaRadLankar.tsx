@@ -250,6 +250,20 @@ export function SkickaLankar({ skicka, forsta }: { skicka: NonNullable<VyRadData
   );
 }
 
+/** `ny likadan`: en ny faktura ifylld som den här. Ingenting sparas förrän i formuläret. */
+export function LikadanLank({ draftId, forsta }: { draftId: string; forsta: boolean }) {
+  const formular = useFakturaFormular();
+  if (!formular) return null;
+  return (
+    <Lank
+      text="ny likadan"
+      titel="Ny faktura med samma kund, rader och priser"
+      forsta={forsta}
+      onTryck={() => formular.kopiera(draftId)}
+    />
+  );
+}
+
 /** En betald faktura: bara `pdf`. */
 export function PdfLank({ pdfUrl, forsta }: { pdfUrl: string; forsta: boolean }) {
   return <Lank text="pdf" titel="Öppna den sparade PDF:en" forsta={forsta} onTryck={() => void oppnaPdf(pdfUrl)} />;

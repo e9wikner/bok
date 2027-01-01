@@ -125,6 +125,13 @@ export function summor(rader: FormRad[]): Summor {
   return { exklMoms, moms, attBetala: exklMoms + moms };
 }
 
+/** Årsmånaden `steg` månader bort: ("2026-12", 1) → "2027-01". */
+export function flyttaManad(manad: string, steg: number): string {
+  const [ar, m] = manad.split("-").map(Number);
+  const n = ar * 12 + (m - 1) + steg;
+  return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
+}
+
 /** Förfallodagen: fakturadatum plus villkoret i dagar. */
 export function forfallodag(datum: string, dagar: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return "";
@@ -193,6 +200,11 @@ export function skrivKommentar(leverans: Leverans | null, text: string | null): 
     rad = from === to ? from : `${from} --> ${to}`;
   }
   return [rad, text ?? ""].filter(Boolean).join("\n");
+}
+
+/** Kommentaren med leveransen satt till en månad; den fria texten står kvar. */
+export function medManad(kommentar: string, manad: string): string {
+  return skrivKommentar({ from: null, to: null, manad }, lasKommentar(kommentar).text);
 }
 
 // ─── Kontroll och request ─────────────────────────────────────────────────
@@ -297,9 +309,10 @@ export interface UtkastSvar {
   rows: {
     article_id: string | null;
     description: string;
-    quantity_centi: number;
+    /** `null` bara ur `fyll`: meningen sa inget antal, eller inget pris. */
+    quantity_centi: number | null;
     unit: string;
-    unit_price: number;
+    unit_price: number | null;
     vat_code: string;
     revenue_account: string;
     delivery_from: string | null;
@@ -334,9 +347,9 @@ export function formFranUtkast(u: UtkastSvar): FakturaForm {
       nyckel: nyNyckel(),
       artikelId: r.article_id,
       text: r.description,
-      antal: oreTillKronorText(r.quantity_centi),
+      antal: r.quantity_centi === null ? "" : oreTillKronorText(r.quantity_centi),
       enhet: r.unit,
-      pris: oreTillKronorText(r.unit_price),
+      pris: r.unit_price === null ? "" : oreTillKronorText(r.unit_price),
       moms: r.vat_code,
       konto: r.revenue_account,
       kommentar: skrivKommentar(
@@ -347,6 +360,45 @@ export function formFranUtkast(u: UtkastSvar): FakturaForm {
       ),
     })),
   };
+}
+
+/** Ett formulär som någon annan fyllt i, och det människan ska kontrollera. */
+export interface IfylltForm {
+  form: FakturaForm;
+  noteringar: string[];
+}
+
+const NAMNER_MANAD = new RegExp(`\\b(${MANADER.join("|")})\\b|\\b\\d{4}-\\d{2}\\b`, "i");
+
+/**
+ * `ny likadan`: en utfärdad fakturas utkast som en ny faktura, daterad
+ * `datum`. Kund, rader, priser, villkor och referens följer med; numret
+ * lämnas tomt och blir nästa i serien. En leveransmånad flyttas lika många
+ * månader som fakturadatumet. Ett exakt datum eller en period tas bort: det
+ * går inte att veta vad det ska bli, och det gamla vore fel.
+ */
+export function kopiaFranUtkast(u: UtkastSvar, datum: string = idag()): IfylltForm {
+  const gammal = formFranUtkast(u);
+  const manader = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+  const steg = manader(datum) - manader(u.invoice_date);
+  const noteringar: string[] = [];
+  const rader = gammal.rader.map((r, i) => {
+    const rad = gammal.rader.length > 1 ? `Rad ${i + 1}: ` : "";
+    const { leverans, text } = lasKommentar(r.kommentar);
+    if (NAMNER_MANAD.test(`${r.text} ${text ?? ""}`)) {
+      noteringar.push(`${rad}Texten nämner en månad eller ett datum. Kontrollera den.`);
+    }
+    if (leverans?.manad && steg === 0) {
+      noteringar.push(`${rad}Samma månad som på den förra fakturan. Kontrollera perioden.`);
+    }
+    if (leverans?.manad) return { ...r, kommentar: medManad(r.kommentar, flyttaManad(leverans.manad, steg)) };
+    if (leverans) {
+      noteringar.push(`${rad}Den förra fakturans leveransdatum är borttaget. Skriv det nya i kommentaren.`);
+      return { ...r, kommentar: text ?? "" };
+    }
+    return r;
+  });
+  return { form: { ...gammal, datum, nummer: "", rader }, noteringar };
 }
 
 /** Kundens förfallovillkor, eller 30 dagar. */
@@ -369,6 +421,11 @@ export const fakturaApi = {
     const { data } = await apiClient.post<UtkastSvar>("/api/v1/invoice-drafts", req);
     return data;
   },
+  /** En mening blir ett ifyllt formulär (`services/invoice_fill.py`). Ingenting sparas. */
+  fyll: async (text: string): Promise<IfylltForm> => {
+    const { data } = await apiClient.post<UtkastSvar & { notes: string[] }>("/api/v1/invoice-drafts/fill", { text });
+    return { form: formFranUtkast(data), noteringar: data.notes };
+  },
   /** Ett eget utkast ändras på plats; agentens förslag ersätts i tråden. Svarets `id` gäller. */
   ersatt: async (id: string, req: UtkastRequest): Promise<UtkastSvar> => {
     const { data } = await apiClient.post<UtkastSvar>(`/api/v1/invoice-drafts/${encodeURIComponent(id)}/replace`, req);
@@ -384,6 +441,21 @@ export const fakturaApi = {
     await apiClient.post(`/api/v1/invoices/${encodeURIComponent(invoiceId)}/sent/undo`);
   },
 };
+
+/** Varför fältet inte gav någon faktura, och vad man gör i stället. */
+export function fyllFel(e: unknown): string {
+  const d = (e as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+  const kod = d && typeof d === "object" ? (d as { code?: unknown }).code : undefined;
+  const orsak =
+    kod === "not_understood"
+      ? "Agenten kunde inte göra en faktura av texten. Skriv om den"
+      : kod === "agent_disabled"
+        ? "Agenten är avstängd. Skriv fakturan själv"
+        : kod === "budget_exhausted"
+          ? "Agentens dagsbudget är slut. Skriv fakturan själv"
+          : "Agenten svarade inte. Försök igen";
+  return `${orsak}${kod === "agent_disabled" || kod === "budget_exhausted" ? "" : ", eller skriv fakturan själv"} med Ny faktura.`;
+}
 
 /** Serverns felmeddelande ur ett axios-fel, annars `reserv`. */
 export function serverFel(e: unknown, reserv: string): string {

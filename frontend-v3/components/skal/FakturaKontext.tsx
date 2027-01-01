@@ -1,18 +1,23 @@
 "use client";
 
+import type { IfylltForm } from "@/lib/skal/fakturaformular";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
 /**
- * Vilket fakturaformulär som står öppet i Fakturor: ett nytt, eller ett
- * utkast som ändras. Raden i Att utfärda (`ändra`, i `VyRad`) och
- * åtgärdsraden överst i vyn (`FakturaAtgarder`) delar det, därför en kontext.
+ * Vilket fakturaformulär som står öppet i Fakturor: ett nytt, ett utkast som
+ * ändras, en kopia av en utfärdad faktura (`ny likadan`, `draftId` är utkastet
+ * den utfärdades ur) eller ett som agenten fyllt i ur fältet överst. Raderna
+ * (`ändra` och `ny likadan`, i `VyRad`) och åtgärderna överst i vyn
+ * (`FakturaAtgarder`) delar det, därför en kontext.
  */
-export type OppetFormular = { typ: "ny" } | { typ: "andra"; draftId: string };
+export type OppetFormular = { typ: "ny" } | { typ: "andra" | "kopia"; draftId: string } | { typ: "ifylld"; ifylld: IfylltForm };
 
 interface FakturaKontextVarde {
   oppet: OppetFormular | null;
   oppnaNy: () => void;
   andra: (draftId: string) => void;
+  kopiera: (draftId: string) => void;
+  oppnaIfylld: (ifylld: IfylltForm) => void;
   stang: () => void;
 }
 
@@ -36,6 +41,8 @@ export function FakturaKontext({ children }: { children: ReactNode }) {
       oppet,
       oppnaNy: () => visa({ typ: "ny" }),
       andra: (draftId: string) => visa({ typ: "andra", draftId }),
+      kopiera: (draftId: string) => visa({ typ: "kopia", draftId }),
+      oppnaIfylld: (ifylld: IfylltForm) => visa({ typ: "ifylld", ifylld }),
       stang: () => setOppet(null),
     }),
     [oppet, visa]

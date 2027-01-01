@@ -106,6 +106,8 @@ export interface VyRadData {
   };
   /** Den sparade PDF:en, som länken `pdf` (en betald faktura). */
   pdf?: string;
+  /** Utkastet en utfärdad faktura kom ur: länken `ny likadan` (Fakturor). */
+  likadan?: string;
   /** Ett öppet beslut: titeln är en knapp som tar upp det i chatten (`BeslutFokus`). */
   beslut?: BeslutSvar;
   /**

@@ -6,7 +6,7 @@ import { LasKnapp } from "@/components/skal/LasKnapp";
 import { KOLUMN_BREDD, MOBIL_KOLUMN_BREDD, kolumnerPaMobil } from "@/components/skal/VySektion";
 import { useBeslutFokus } from "@/components/skal/BeslutFokus";
 import { useDetalj } from "@/components/skal/DetaljKontext";
-import { PdfLank, SkickaLankar, UtkastLankar } from "@/components/skal/FakturaRadLankar";
+import { LikadanLank, PdfLank, SkickaLankar, UtkastLankar } from "@/components/skal/FakturaRadLankar";
 import { aldersTon } from "@/lib/chattyta/alder";
 import {
   BESLUT_NYCKEL,
@@ -97,6 +97,7 @@ export function VyRad({
   utkast,
   skicka,
   pdf,
+  likadan,
   beslut,
   fraga,
   underlagsval,
@@ -140,6 +141,7 @@ export function VyRad({
   skicka?: VyRadData["skicka"];
   /** En betald fakturas PDF. */
   pdf?: VyRadData["pdf"];
+  likadan?: VyRadData["likadan"];
   /** Ett öppet beslut: titeln tar upp det i chatten. */
   beslut?: BeslutSvar;
   /** `be agenten` (eller `etikett`) i metaraden fyller vyns chattfält. */
@@ -252,7 +254,7 @@ export function VyRad({
             <Markerad text={titel} index={traff?.titel} />
           </span>
         )}
-        {(metaText || kvitto || forsokIgen || koppla || bokforLon || betalning || fraga || underlagsval || utkast || skicka || pdf || (lankar && detalj)) && (
+        {(metaText || kvitto || forsokIgen || koppla || bokforLon || betalning || fraga || underlagsval || utkast || skicka || pdf || likadan || (lankar && detalj)) && (
           <span
             className={`bok-mono ${storlek === "desktop" ? "text-[11px]" : "text-[12px]"}`}
             style={{ color: metaFarg(variant, ageDays) }}
@@ -279,6 +281,7 @@ export function VyRad({
             {utkast && <UtkastLankar utkast={utkast} forsta={!meta} />}
             {skicka && <SkickaLankar skicka={skicka} forsta={!meta} />}
             {pdf && <PdfLank pdfUrl={pdf} forsta={!meta} />}
+            {likadan && <LikadanLank draftId={likadan} forsta={!meta && !skicka && !pdf} />}
             {fraga && (
               <MetaLank
                 text={fraga.etikett ?? "be agenten"}

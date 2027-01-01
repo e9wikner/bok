@@ -90,22 +90,24 @@ export function KundFormular({
   );
 }
 
-/** Ny artikel, eller en befintlig som ändras (`artikel`). */
+/** Ny artikel, eller en befintlig som ändras (`artikel`). `forslag` fyller i en ny ur en fakturarad. */
 export function ArtikelFormular({
   artikel,
+  forslag,
   onSparad,
   onAvbryt,
 }: {
   artikel?: Artikel;
+  forslag?: { namn: string; enhet: string; pris: string; moms: string; konto: string };
   onSparad: (a: Artikel) => void;
   onAvbryt: () => void;
 }) {
   const [nummer, setNummer] = useState(artikel?.article_number ?? "");
-  const [namn, setNamn] = useState(artikel?.name ?? "");
-  const [enhet, setEnhet] = useState(artikel?.unit ?? "h");
-  const [pris, setPris] = useState(artikel ? String(artikel.unit_price / 100).replace(".", ",") : "");
-  const [moms, setMoms] = useState(artikel?.vat_code ?? "MP1");
-  const [konto, setKonto] = useState(artikel?.revenue_account ?? "3011");
+  const [namn, setNamn] = useState(artikel?.name ?? forslag?.namn ?? "");
+  const [enhet, setEnhet] = useState(artikel?.unit ?? forslag?.enhet ?? "h");
+  const [pris, setPris] = useState(artikel ? String(artikel.unit_price / 100).replace(".", ",") : forslag?.pris ?? "");
+  const [moms, setMoms] = useState(artikel?.vat_code ?? forslag?.moms ?? "MP1");
+  const [konto, setKonto] = useState(artikel?.revenue_account ?? forslag?.konto ?? "3011");
   const [fel, setFel] = useState<string | null>(null);
   const spara = useMutation({
     mutationFn: (a: Omit<Artikel, "id">) => (artikel ? kunderApi.andraArtikel(artikel.id, a) : kunderApi.skapaArtikel(a)),

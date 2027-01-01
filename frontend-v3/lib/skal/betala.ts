@@ -35,6 +35,8 @@ export interface Faktura {
   payment_voucher_ids?: string[];
   /** Utfärdad i Bok (F0); `null` för en äldre faktura. */
   issued_at?: string | null;
+  /** Utkastet fakturan utfärdades ur; `null` för en äldre faktura. */
+  source_draft_id?: string | null;
   /** Den sparade PDF:en; `null` för en faktura från före F0. */
   pdf_url?: string | null;
   /** Dagen en människa markerade fakturan som skickad (F2), annars `null`. */
@@ -259,6 +261,7 @@ function fakturarad(f: Faktura): VyRadData {
     // Skickad i Bok: PDF:en, och `ångra skickad` så länge den inte är betald.
     skicka: f.sent_on && f.status !== "paid" ? skickaData(f) : undefined,
     pdf: f.pdf_url && !(f.sent_on && f.status !== "paid") ? f.pdf_url : undefined,
+    likadan: f.source_draft_id ?? undefined,
   };
 }
 
@@ -399,6 +402,7 @@ function attSkickaRad(f: Faktura): VyRadData {
     variant: forfallen ? "fel" : "vantar",
     mal: f.voucher_id ? { typ: "ver", id: f.voucher_id } : undefined,
     skicka: skickaData(f),
+    likadan: f.source_draft_id ?? undefined,
   };
 }
 
@@ -567,7 +571,7 @@ export function faktureringVy(lista: Fakturalista, extra?: FaktureringExtra): Vy
               : `${obetaldaTotalt} obetald${obetaldaTotalt === 1 ? "" : "a"}`,
     period: `${ar ? `${ar.start} – ${ar.end} · ${antal} fakturor` : `${antal} fakturor i systemet`} · belopp exkl. moms`,
     sektioner,
-    fot: "Skapa en faktura här, eller be agenten förbereda den. Utfärda den, skicka PDF:en och markera den som skickad.",
+    fot: "Skriv vad som ska faktureras, eller utgå från en tidigare faktura med ny likadan. Utfärda den, skicka PDF:en och markera den som skickad.",
   };
 }
 

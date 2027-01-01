@@ -1,18 +1,19 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FakturaFormular } from "@/components/skal/FakturaFormular";
 import { FAKTURA_FORMULAR_ID, useFakturaFormular } from "@/components/skal/FakturaKontext";
-import { Knapp, Rubrik } from "@/components/skal/Formular";
+import { FALT, Knapp, Rubrik } from "@/components/skal/Formular";
 import { ArtikelFormular, KundFormular, Ruta } from "@/components/skal/RegisterFormular";
+import { fakturaApi, fyllFel } from "@/lib/skal/fakturaformular";
 import { VyBanner } from "@/components/skal/VyBanner";
 import { formatBelopp } from "@/lib/skal/format";
 import { ARTIKLAR_NYCKEL, KUNDER_NYCKEL, artikelMeta, kundMeta, useArtiklar, useKunder } from "@/lib/skal/kunder";
 
 /**
- * Fakturors egna delar runt listan: åtgärdsraden överst (`Ny faktura`,
- * `Ny kund`, `Ny artikel`) och registren sist (Kunder, Artiklar). Kunder och
+ * Fakturors egna delar runt listan: överst fältet där en mening blir en
+ * ifylld faktura, och knapparna `Ny faktura`, `Ny kund` och `Ny artikel`; sist registren (Kunder, Artiklar). Kunder och
  * artiklar låg tidigare under Inställningar; de står här, där fakturorna
  * skrivs ur dem.
  */
@@ -20,33 +21,43 @@ import { ARTIKLAR_NYCKEL, KUNDER_NYCKEL, artikelMeta, kundMeta, useArtiklar, use
 
 type Oppet = "kund" | "artikel" | null;
 
-/** Överst i Fakturor: tre knappar, och formuläret som den tryckta fäller ut. */
+/** Överst i Fakturor: fältet och tre knappar, och formuläret som de fäller ut. */
 export function FakturaAtgarder() {
   const faktura = useFakturaFormular();
   const queryClient = useQueryClient();
   const [oppet, setOppet] = useState<Oppet>(null);
   const fakturaOppen = !!faktura?.oppet;
+  // Här och inte i fältet, så att texten står kvar efter `Avbryt`.
+  const [mening, setMening] = useState("");
 
   return (
     <div id={FAKTURA_FORMULAR_ID} className="flex scroll-mt-4 flex-col pt-[14px]">
       {!fakturaOppen && oppet === null && (
-        <div className="flex flex-wrap gap-2" data-testid="faktura-atgarder">
-          <Knapp type="button" onClick={() => faktura?.oppnaNy()}>
-            Ny faktura
-          </Knapp>
-          <Knapp type="button" sekundar onClick={() => setOppet("kund")}>
-            Ny kund
-          </Knapp>
-          <Knapp type="button" sekundar onClick={() => setOppet("artikel")}>
-            Ny artikel
-          </Knapp>
+        <div className="flex flex-col gap-3" data-testid="faktura-atgarder">
+          <FakturaFalt text={mening} onText={setMening} />
+          <div className="flex flex-wrap gap-2">
+            <Knapp type="button" sekundar onClick={() => faktura?.oppnaNy()}>
+              Ny faktura
+            </Knapp>
+            <Knapp type="button" sekundar onClick={() => setOppet("kund")}>
+              Ny kund
+            </Knapp>
+            <Knapp type="button" sekundar onClick={() => setOppet("artikel")}>
+              Ny artikel
+            </Knapp>
+          </div>
         </div>
       )}
       {fakturaOppen && faktura?.oppet && (
         <FakturaFormular
-          key={faktura.oppet.typ === "andra" ? faktura.oppet.draftId : "ny"}
+          key={"draftId" in faktura.oppet ? `${faktura.oppet.typ}:${faktura.oppet.draftId}` : faktura.oppet.typ}
           draftId={faktura.oppet.typ === "andra" ? faktura.oppet.draftId : undefined}
-          onKlar={faktura.stang}
+          kopiaAv={faktura.oppet.typ === "kopia" ? faktura.oppet.draftId : undefined}
+          ifylld={faktura.oppet.typ === "ifylld" ? faktura.oppet.ifylld : undefined}
+          onKlar={(sparad) => {
+            if (sparad) setMening("");
+            faktura.stang();
+          }}
         />
       )}
       {!fakturaOppen && oppet === "kund" && (
@@ -72,6 +83,41 @@ export function FakturaAtgarder() {
         </Ruta>
       )}
     </div>
+  );
+}
+
+/**
+ * "Acme, 42 timmar i december": agenten fyller i formuläret. Ingenting sparas
+ * förrän människan utfärdar eller sparar utkastet.
+ */
+function FakturaFalt({ text, onText }: { text: string; onText: (t: string) => void }) {
+  const faktura = useFakturaFormular();
+  const fyll = useMutation({
+    mutationFn: (t: string) => fakturaApi.fyll(t),
+    onSuccess: (ifylld) => faktura?.oppnaIfylld(ifylld),
+  });
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim() && !fyll.isPending) fyll.mutate(text.trim());
+      }}
+    >
+      <div className="flex gap-2">
+        <input
+          aria-label="Vad ska faktureras?"
+          placeholder="Vad ska faktureras? T.ex. Acme, 42 timmar i december"
+          maxLength={1000}
+          value={text}
+          disabled={fyll.isPending}
+          onChange={(e) => onText(e.target.value)}
+          className={`${FALT} min-w-0 flex-1`}
+        />
+        <Knapp disabled={fyll.isPending || !text.trim()}>{fyll.isPending ? "Fyller i…" : "Fyll i"}</Knapp>
+      </div>
+      {fyll.isError && <VyBanner ton="fel" text={fyllFel(fyll.error)} />}
+    </form>
   );
 }
 

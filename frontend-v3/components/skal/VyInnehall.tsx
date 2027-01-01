@@ -153,6 +153,7 @@ export function VyInnehall({
                   utkast={rad.utkast}
                   skicka={rad.skicka}
                   pdf={rad.pdf}
+                  likadan={rad.likadan}
                   beslut={rad.beslut}
                   fraga={rad.fraga}
                   underlagsval={rad.underlagsval}

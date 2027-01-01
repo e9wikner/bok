@@ -9,8 +9,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from api.deps import get_current_actor, get_human_actor
+from config import settings
 from domain.invoice_validation import ValidationError, quantity_from_centi
 from services.invoice_draft import InvoiceDraftService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/invoice-drafts", tags=["invoice-drafts"])
 
@@ -129,6 +132,50 @@ def next_invoice_number():
     recently issued invoice, past the numbers of open drafts. Unique only
     when issued (`409 number_taken`)."""
     return {"invoice_number": InvoiceDraftService().suggest_number()}
+
+
+class FillInvoiceFormRequest(BaseModel):
+    text: str = Field(
+        ...,
+        min_length=1,
+        max_length=1000,
+        examples=["Acme, 42 timmar i december"],
+    )
+
+
+#: `FillError.code` and what it means over HTTP.
+_FILL_STATUS = {"empty_text": 422, "not_understood": 422}
+
+
+@router.post("/fill", response_model=dict)
+def fill_invoice_form(
+    request: FillInvoiceFormRequest, actor: str = Depends(get_human_actor)
+):
+    """The form in Fakturor filled in from one sentence by the agent. Saves
+    no draft: the answer has a draft's fields, with `quantity_centi` and
+    `unit_price` null where the sentence does not say, and `notes` on what to
+    check. Logged-in users only; the agent proposes with `foresla_faktura`."""
+    from services.agent_runtime import DailyBudgetExhaustedError
+    from services.invoice_fill import FillError, InvoiceFillService
+    from services.llm import LLMConnectionError, LLMRateLimitError, UnknownModelError
+
+    if not settings.agent_runtime_enabled:
+        raise _fill_error(503, "agent_disabled", "The agent is turned off")
+    try:
+        return InvoiceFillService().fill(request.text)
+    except FillError as exc:
+        raise _fill_error(_FILL_STATUS[exc.code], exc.code, exc.message)
+    except DailyBudgetExhaustedError as exc:
+        raise _fill_error(503, "budget_exhausted", str(exc))
+    except (LLMConnectionError, LLMRateLimitError, UnknownModelError) as exc:
+        logger.warning("The invoice form could not be filled in: %s", exc)
+        raise _fill_error(503, "agent_unavailable", "The model did not answer")
+
+
+def _fill_error(status_code: int, code: str, message: str) -> HTTPException:
+    return HTTPException(
+        status_code=status_code, detail={"code": code, "error": message}
+    )
 
 
 @router.get("/{draft_id}", response_model=dict)
