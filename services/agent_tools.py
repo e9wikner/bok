@@ -441,6 +441,11 @@ class FakturaRad(BaseModel):
     delivery_from: Optional[DateType] = None
     delivery_to: Optional[DateType] = None
     delivery_month: Optional[str] = Field(None, description="YYYY-MM")
+    comment: Optional[str] = Field(
+        None,
+        max_length=200,
+        description="Fri text i kolumnen KOMMENTAR; leveransen står där ändå",
+    )
 
 
 class ForeslaFakturaArgs(BaseModel):

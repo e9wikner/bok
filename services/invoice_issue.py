@@ -295,6 +295,7 @@ class InvoiceIssueService:
                     "delivery_to": delivery_to,
                     "delivery_month": delivery_month,
                     "article_number": row.article_number,
+                    "comment": row.comment,
                 }
             )
 

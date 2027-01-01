@@ -47,6 +47,7 @@
   .rader table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   .rader th { font-weight: 400; text-align: left; padding-bottom: 5mm; }
   .rader td { vertical-align: top; padding-bottom: 4mm; padding-right: 1.5mm; }
+  .rader td.kommentar { hyphens: auto; overflow-wrap: anywhere; }
   .rader tr { page-break-inside: avoid; }
   .rader td:last-child, .rader th:last-child { padding-right: 0; }
   .r, .rader th.r { text-align: right; }
@@ -129,7 +130,7 @@
       <tr>
         <td>{{ row.article_number }}</td>
         <td>{{ row.description }}</td>
-        <td>{{ row.delivery }}</td>
+        <td class="kommentar">{{ row.comment }}</td>
         <td class="nw">{{ row.quantity }}</td>
         <td class="r nw">{{ row.unit_price | kr }}</td>
         <td class="r nw">{{ row.amount_ex_vat | kr }}</td>

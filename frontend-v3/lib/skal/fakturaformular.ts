@@ -32,8 +32,11 @@ export interface FormRad {
   pris: string;
   moms: string;
   konto: string;
-  /** Radens egen leverans, ur ett befintligt utkast; följer med oförändrad. */
-  leverans?: { from: string | null; to: string | null; manad: string | null };
+  /**
+   * Det som står i fakturans kolumn KOMMENTAR. En första rad som är ett
+   * datum, en period eller en månad blir radens leverans (`lasKommentar`).
+   */
+  kommentar: string;
 }
 
 export interface FakturaForm {
@@ -54,7 +57,7 @@ let raknare = 0;
 const nyNyckel = () => `rad-${++raknare}`;
 
 export function tomRad(): FormRad {
-  return { nyckel: nyNyckel(), artikelId: null, text: "", antal: "1", enhet: "st", pris: "", moms: "MP1", konto: "3011" };
+  return { nyckel: nyNyckel(), artikelId: null, text: "", antal: "1", enhet: "st", pris: "", moms: "MP1", konto: "3011", kommentar: "" };
 }
 
 export function radFranArtikel(a: Artikel, antal = "1"): FormRad {
@@ -67,6 +70,7 @@ export function radFranArtikel(a: Artikel, antal = "1"): FormRad {
     pris: oreTillKronorText(a.unit_price),
     moms: a.vat_code,
     konto: a.revenue_account,
+    kommentar: "",
   };
 }
 
@@ -129,6 +133,68 @@ export function forfallodag(datum: string, dagar: number): string {
   return d.toLocaleDateString("sv-SE");
 }
 
+// ─── Kommentaren ──────────────────────────────────────────────────────────
+
+export interface Leverans {
+  from: string | null;
+  to: string | null;
+  manad: string | null;
+}
+
+const MANADER = [
+  "januari", "februari", "mars", "april", "maj", "juni",
+  "juli", "augusti", "september", "oktober", "november", "december",
+];
+const DATUM = String.raw`(\d{4}-\d{2}-\d{2})`;
+const PERIOD = new RegExp(`^${DATUM}(?:\\s*(?:-+>|→|[-–—]|till)\\s*${DATUM})?$`, "i");
+
+function arDatum(text: string): boolean {
+  const d = new Date(`${text}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
+}
+
+/**
+ * Kommentaren som radens leverans och fria text. Bara den första raden kan
+ * vara leveransen, och bara om den inte säger något mer: "2026-06-29 -->
+ * 2026-07-02", "2026-07-01", "juli 2026" eller "2026-07".
+ */
+export function lasKommentar(text: string): { leverans: Leverans | null; text: string | null; fel: string | null } {
+  const [forsta = "", ...resten] = text.trim().split(/\r?\n/);
+  const rad = forsta.trim();
+  const fri = resten.join("\n").trim() || null;
+
+  const period = PERIOD.exec(rad);
+  if (period) {
+    const from = period[1];
+    const to = period[2] ?? from;
+    if (!arDatum(from) || !arDatum(to)) return { leverans: null, text: null, fel: "har ett datum som inte finns" };
+    if (to < from) return { leverans: null, text: null, fel: "slutar före den börjar" };
+    return { leverans: { from, to, manad: null }, text: fri, fel: null };
+  }
+  const siffror = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(rad);
+  if (siffror) return { leverans: { from: null, to: null, manad: rad }, text: fri, fel: null };
+  const ord = /^(\p{L}+) (\d{4})$/u.exec(rad);
+  const manad = ord ? MANADER.indexOf(ord[1].toLowerCase()) : -1;
+  if (ord && manad >= 0) {
+    return { leverans: { from: null, to: null, manad: `${ord[2]}-${String(manad + 1).padStart(2, "0")}` }, text: fri, fel: null };
+  }
+  return { leverans: null, text: text.trim() || null, fel: null };
+}
+
+/** Leveransen och texten som de står i fältet; `lasKommentar` läser tillbaka dem. */
+export function skrivKommentar(leverans: Leverans | null, text: string | null): string {
+  let rad = "";
+  if (leverans?.manad) {
+    const [ar, manad] = leverans.manad.split("-");
+    rad = `${MANADER[Number(manad) - 1]} ${ar}`;
+  } else if (leverans) {
+    const from = leverans.from ?? leverans.to ?? "";
+    const to = leverans.to ?? from;
+    rad = from === to ? from : `${from} --> ${to}`;
+  }
+  return [rad, text ?? ""].filter(Boolean).join("\n");
+}
+
 // ─── Kontroll och request ─────────────────────────────────────────────────
 
 /** Första felet att visa, eller null. Servern kontrollerar resten. */
@@ -146,6 +212,8 @@ export function validera(form: FakturaForm): string | null {
     if (antalCenti(rad.antal) === null) return `Antalet${nr} är ett tal större än noll, t.ex. 7,5.`;
     if (kronorTillOre(rad.pris) === null) return `Priset${nr} är ett belopp i kronor, t.ex. 950 eller 950,50.`;
     if (!/^\d{4}$/.test(rad.konto.trim())) return `Intäktskontot${nr} har fyra siffror.`;
+    const { fel } = lasKommentar(rad.kommentar);
+    if (fel) return `Kommentaren${nr} ${fel}.`;
   }
   if (villkorDagar(form.villkor) === null) return "Betalningsvillkoret är ett antal dagar, 0 eller fler.";
   return null;
@@ -178,21 +246,27 @@ export interface UtkastRequest {
     delivery_from?: string | null;
     delivery_to?: string | null;
     delivery_month?: string | null;
+    comment: string | null;
   }[];
 }
 
+const leveransFalt = (l: Leverans | null) =>
+  l ? { delivery_from: l.from, delivery_to: l.to, delivery_month: l.manad } : {};
+
 /** Formuläret som `POST /invoice-drafts`. Anta att `validera` gett null. */
 export function tillRequest(form: FakturaForm): UtkastRequest {
+  const kommentarer = form.rader.map((r) => lasKommentar(r.kommentar));
+  const fakturadatum = kommentarer.some((k) => !k.leverans) ? form.datum : null;
   return {
     customer_id: form.kundId,
     invoice_date: form.datum,
     invoice_number: form.nummer.trim(),
     reference: form.referens.trim() || null,
     due_date: forfallodag(form.datum, villkorDagar(form.villkor) ?? 0),
-    delivery_from: form.rader.some((r) => !r.leverans) ? form.datum : null,
-    delivery_to: form.rader.some((r) => !r.leverans) ? form.datum : null,
+    delivery_from: fakturadatum,
+    delivery_to: fakturadatum,
     status: "draft",
-    rows: form.rader.map((r) => ({
+    rows: form.rader.map((r, i) => ({
       article_id: r.artikelId,
       description: r.text.trim(),
       quantity: String((antalCenti(r.antal) ?? 0) / 100),
@@ -200,9 +274,8 @@ export function tillRequest(form: FakturaForm): UtkastRequest {
       unit_price: kronorTillOre(r.pris) ?? 0,
       vat_code: r.moms,
       revenue_account: r.konto.trim(),
-      ...(r.leverans
-        ? { delivery_from: r.leverans.from, delivery_to: r.leverans.to, delivery_month: r.leverans.manad }
-        : {}),
+      comment: kommentarer[i].text,
+      ...leveransFalt(kommentarer[i].leverans),
     })),
   };
 }
@@ -232,10 +305,11 @@ export interface UtkastSvar {
     delivery_from: string | null;
     delivery_to: string | null;
     delivery_month: string | null;
+    comment: string | null;
   }[];
 }
 
-/** Ett sparat utkast i formuläret: radernas egen leverans följer med. */
+/** Ett sparat utkast i formuläret: radernas leverans och text står i kommentaren. */
 export function formFranUtkast(u: UtkastSvar): FakturaForm {
   // Utkastets egen leverans på utkastnivå följer med raderna utan egen, så
   // att en ändring i formuläret inte flyttar den till fakturadatumet.
@@ -246,7 +320,7 @@ export function formFranUtkast(u: UtkastSvar): FakturaForm {
   const utkastLeverans =
     !foljerDatum && (u.delivery_from || u.delivery_to || u.delivery_month)
       ? { from: u.delivery_from, to: u.delivery_to, manad: u.delivery_month }
-      : undefined;
+      : null;
   const dagar = Math.round(
     (Date.parse(`${u.due_date}T12:00:00`) - Date.parse(`${u.invoice_date}T12:00:00`)) / 86_400_000
   );
@@ -265,10 +339,12 @@ export function formFranUtkast(u: UtkastSvar): FakturaForm {
       pris: oreTillKronorText(r.unit_price),
       moms: r.vat_code,
       konto: r.revenue_account,
-      leverans:
+      kommentar: skrivKommentar(
         r.delivery_from || r.delivery_to || r.delivery_month
           ? { from: r.delivery_from, to: r.delivery_to, manad: r.delivery_month }
           : utkastLeverans,
+        r.comment
+      ),
     })),
   };
 }

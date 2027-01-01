@@ -164,6 +164,7 @@ class InvoiceRepository:
                     delivery_to=as_date(_col(row_data, "delivery_to")),
                     delivery_month=_col(row_data, "delivery_month"),
                     article_number=_col(row_data, "article_number"),
+                    comment=_col(row_data, "comment"),
                 )
             )
 
@@ -366,6 +367,7 @@ class InvoiceRepository:
         delivery_to: Optional[date],
         delivery_month: Optional[str],
         article_number: Optional[str],
+        comment: Optional[str] = None,
     ) -> str:
         """Insert one row as given. The amounts are the caller's, computed
         on `quantity_centi` (§4.2); `quantity` is the legacy column."""
@@ -376,8 +378,8 @@ class InvoiceRepository:
                 id, invoice_id, description, quantity, quantity_centi, unit,
                 unit_price, vat_code, revenue_account, amount_ex_vat, vat_amount,
                 amount_inc_vat, delivery_from, delivery_to, delivery_month,
-                article_number, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                article_number, comment, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 row_id,
@@ -396,6 +398,7 @@ class InvoiceRepository:
                 delivery_to.isoformat() if delivery_to else None,
                 delivery_month,
                 article_number,
+                comment,
                 datetime.now(),
             ),
         )

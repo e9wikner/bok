@@ -3,10 +3,12 @@ import {
   antalCenti,
   forfallodag,
   formFranUtkast,
+  lasKommentar,
   mailtoLank,
   nyttForm,
   radBelopp,
   radFranArtikel,
+  skrivKommentar,
   summor,
   tillRequest,
   tomRad,
@@ -82,6 +84,7 @@ describe("fakturaformuläret", () => {
           unit_price: 95000,
           vat_code: "MP1",
           revenue_account: "3011",
+          comment: null,
         },
       ],
     });
@@ -112,15 +115,16 @@ describe("fakturaformuläret", () => {
           delivery_from: "2026-06-29",
           delivery_to: "2026-07-02",
           delivery_month: null,
+          comment: "Projekt X",
         },
       ],
     });
-    expect(f.rader[0]).toMatchObject({ antal: "28", pris: "800", leverans: { from: "2026-06-29", to: "2026-07-02" } });
+    expect(f.rader[0]).toMatchObject({ antal: "28", pris: "800", kommentar: "2026-06-29 --> 2026-07-02\nProjekt X" });
     expect(f.villkor).toBe("35");
     const req = tillRequest({ ...f, villkor: "10" });
     expect(req.due_date).toBe("2026-08-10");
     expect(req.delivery_from).toBeNull();
-    expect(req.rows[0]).toMatchObject({ delivery_from: "2026-06-29", delivery_to: "2026-07-02" });
+    expect(req.rows[0]).toMatchObject({ delivery_from: "2026-06-29", delivery_to: "2026-07-02", comment: "Projekt X" });
   });
 
   it("ett nytt formulär börjar i dag med en tom rad", () => {
@@ -144,11 +148,50 @@ describe("fakturaformuläret", () => {
       delivery_to: "2026-07-31",
       status: "draft",
       rows: [
-        { article_id: null, description: "X", quantity_centi: 100, unit: "st", unit_price: 100, vat_code: "MP1", revenue_account: "3011", delivery_from: null, delivery_to: null, delivery_month: null },
+        { article_id: null, description: "X", quantity_centi: 100, unit: "st", unit_price: 100, vat_code: "MP1", revenue_account: "3011", delivery_from: null, delivery_to: null, delivery_month: null, comment: null },
       ],
     });
-    expect(f.rader[0].leverans).toBeUndefined();
+    expect(f.rader[0].kommentar).toBe("");
     expect(tillRequest({ ...f, datum: "2026-08-05" }).delivery_from).toBe("2026-08-05");
+  });
+
+  it("läser leveransen ur kommentarens första rad", () => {
+    const period = { from: "2026-06-29", to: "2026-07-02", manad: null };
+    for (const t of ["2026-06-29 --> 2026-07-02", "2026-06-29 - 2026-07-02", "2026-06-29–2026-07-02", "2026-06-29 till 2026-07-02"]) {
+      expect(lasKommentar(t)).toEqual({ leverans: period, text: null, fel: null });
+    }
+    expect(lasKommentar(" 2026-07-01 ").leverans).toEqual({ from: "2026-07-01", to: "2026-07-01", manad: null });
+    expect(lasKommentar("Juli 2026").leverans).toEqual({ from: null, to: null, manad: "2026-07" });
+    expect(lasKommentar("2026-07\nProjekt X")).toEqual({
+      leverans: { from: null, to: null, manad: "2026-07" },
+      text: "Projekt X",
+      fel: null,
+    });
+  });
+
+  it("annan text i kommentaren är fri text, med fakturadatumet som leverans", () => {
+    expect(lasKommentar("Vecka 27 och 28")).toEqual({ leverans: null, text: "Vecka 27 och 28", fel: null });
+    expect(lasKommentar("  ")).toEqual({ leverans: null, text: null, fel: null });
+    const rad = radFranArtikel(ARTIKEL);
+    const req = tillRequest(form({ rader: [{ ...rad, kommentar: "Vecka 27" }, { ...rad, kommentar: "juli 2026" }] }));
+    expect(req.delivery_from).toBe("2026-07-31");
+    expect(req.rows[0].comment).toBe("Vecka 27");
+    expect(req.rows[0].delivery_from).toBeUndefined();
+    expect(req.rows[1]).toMatchObject({ delivery_month: "2026-07", comment: null });
+  });
+
+  it("stoppar datum som inte finns och omvända perioder", () => {
+    const med = (kommentar: string) => validera(form({ rader: [{ ...radFranArtikel(ARTIKEL), kommentar }] }));
+    expect(med("2026-02-30")).toBe("Kommentaren har ett datum som inte finns.");
+    expect(med("2026-07-02 --> 2026-06-29")).toBe("Kommentaren slutar före den börjar.");
+    expect(med("2026-06-29 --> 2026-07-02")).toBeNull();
+  });
+
+  it("kommentaren går att skriva och läsa tillbaka", () => {
+    for (const t of ["2026-06-29 --> 2026-07-02\nProjekt X", "2026-07-01", "juli 2026", "Fri text\ntvå rader"]) {
+      const k = lasKommentar(t);
+      expect(skrivKommentar(k.leverans, k.text)).toBe(t);
+    }
   });
 
   it("mailto bär mottagare, ämne och text", () => {

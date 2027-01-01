@@ -40,6 +40,7 @@ class InvoiceRow:
     delivery_to: Optional[date] = None
     delivery_month: Optional[str] = None  # YYYY-MM
     article_number: Optional[str] = None
+    comment: Optional[str] = None  # free text in the KOMMENTAR column
 
 
 @dataclass

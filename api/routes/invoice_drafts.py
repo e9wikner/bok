@@ -44,6 +44,11 @@ class InvoiceDraftRowRequest(BaseModel):
     delivery_month: Optional[str] = Field(
         None, description="YYYY-MM, when the exact date is not known"
     )
+    comment: Optional[str] = Field(
+        None,
+        max_length=200,
+        description="Free text in the KOMMENTAR column, after the delivery",
+    )
 
 
 class CreateInvoiceDraftRequest(BaseModel):
@@ -422,6 +427,7 @@ def _draft_row_to_dict(row) -> dict:
         "delivery_from": row.delivery_from,
         "delivery_to": row.delivery_to,
         "delivery_month": row.delivery_month,
+        "comment": row.comment,
         "unit_price": row.unit_price,
         "vat_code": row.vat_code,
         "revenue_account": row.revenue_account,
