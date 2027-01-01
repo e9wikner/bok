@@ -141,8 +141,8 @@ Att utfärda och kan ändras i formuläret, som då ersätter förslaget i tråd
    i förslagets tråd. Hör ihop med produktbeslut 2.
 3. **Headerns tal räknas utan `view_key`** och tar därför med fakturaförslagen även på Böcker.
    Det är konsekvent med verifikationsförslagen, men kanske inte önskvärt när fler sidor väntar.
-4. **Leveransdatum per rad** sätts av agenten (`foresla_faktura`) eller via API:t. De gamla
-   sidorna redigerar bara leveransen för hela utkastet.
+4. **Leveransdatum per rad** sätts av agenten (`foresla_faktura`), via API:t eller i formulärets
+   fält Kommentar: en första rad som är ett datum, en period eller en månad blir radens leverans.
 
 ### Senare faser
 

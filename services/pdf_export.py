@@ -8,6 +8,7 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
+from html import unescape
 from typing import Any, Dict, List, Optional, Tuple
 
 from jinja2 import Environment, FileSystemLoader
@@ -224,6 +225,42 @@ def delivery_text(
     )
 
 
+def format_comment(
+    delivery_from: Optional[date],
+    delivery_to: Optional[date],
+    delivery_month: Optional[str],
+    comment: Optional[str],
+    invoice_date: Optional[date],
+) -> Markup:
+    """The KOMMENTAR cell: the delivery, then the row's own text. Beside a
+    text, a delivery on the invoice date is left out: it says nothing the
+    invoice date does not."""
+    lines = _lines(comment)
+    same_day = (
+        not delivery_month
+        and invoice_date is not None
+        and (delivery_from or delivery_to) == invoice_date
+        and (delivery_to or delivery_from) == invoice_date
+    )
+    delivery = format_delivery(delivery_from, delivery_to, delivery_month)
+    parts = [] if not delivery or (lines and same_day) else [delivery]
+    return Markup("<br>").join([*parts, *(escape(line) for line in lines)])
+
+
+def comment_text(
+    delivery_from: Optional[date],
+    delivery_to: Optional[date],
+    delivery_month: Optional[str],
+    comment: Optional[str],
+    invoice_date: Optional[date],
+) -> str:
+    """`format_comment` as plain text on one line, for the proposal card."""
+    cell = format_comment(
+        delivery_from, delivery_to, delivery_month, comment, invoice_date
+    )
+    return unescape(str(cell).replace("<br>--&gt;<br>", " --> ").replace("<br>", " · "))
+
+
 def _iso_date(value: Any) -> str:
     if isinstance(value, (date, datetime)):
         return value.strftime("%Y-%m-%d")
@@ -338,7 +375,13 @@ class PDFExportService:
                 {
                     "article_number": row.article_number or "",
                     "description": row.description,
-                    "delivery": format_delivery(*delivery),
+                    "comment": format_comment(
+                        delivery[0],
+                        delivery[1],
+                        delivery[2],
+                        row.comment,
+                        invoice.invoice_date,
+                    ),
                     "quantity": format_quantity(quantity_centi, row.unit),
                     "unit_price": row.unit_price,
                     "amount_ex_vat": row.amount_ex_vat,

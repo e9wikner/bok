@@ -41,7 +41,9 @@ const FRI_RAD = "";
 /**
  * Ny faktura, eller ett utkast som ändras (`draftId`): agentens förslag
  * eller ett eget. Så litet som möjligt: kund, rader ur artiklarna,
- * fakturadatum (som också är leveransdatum), nummer och betalningsvillkor.
+ * fakturadatum, nummer och betalningsvillkor. Varje rad har en kommentar, som
+ * hamnar i fakturans kolumn KOMMENTAR: datumen raden gäller, eller fri text.
+ * Utan datum där är fakturadatumet radens leveransdatum.
  * Villkoret förifylls med kundens och kan ändras per faktura. Servern fyller
  * adress och e-post ur kunden.
  *
@@ -114,7 +116,7 @@ export function FakturaFormular({ draftId, onKlar }: { draftId?: string; onKlar:
   const valjArtikel = (rad: FormRad, artikelId: string) => {
     const a = artikelLista.find((x) => x.id === artikelId);
     const ny = a ? radFranArtikel(a, rad.antal) : { ...tomRad(), antal: rad.antal };
-    satt({ rader: form.rader.map((r) => (r.nyckel === rad.nyckel ? { ...ny, nyckel: rad.nyckel, leverans: r.leverans } : r)) });
+    satt({ rader: form.rader.map((r) => (r.nyckel === rad.nyckel ? { ...ny, nyckel: rad.nyckel, kommentar: r.kommentar } : r)) });
   };
 
   const kund: Kund | undefined = kundLista.find((k) => k.id === form.kundId);
@@ -251,7 +253,7 @@ export function FakturaFormular({ draftId, onKlar }: { draftId?: string; onKlar:
       >
         {/* Datum, nummer, leverans */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Falt etikett="Fakturadatum" hjalp="Också leveransdatum">
+          <Falt etikett="Fakturadatum" hjalp="Också leveransdatum för rader utan eget datum">
             <input type="date" value={form.datum} onChange={(e) => satt({ datum: e.target.value })} className={FALT} />
           </Falt>
           <Falt etikett="Fakturanummer" hjalp={!draftId ? "Nästa i serien" : undefined}>
@@ -445,6 +447,15 @@ function RadFalt({
           </button>
         )}
       </div>
+      <textarea
+        aria-label={`Kommentar, rad ${nummer}`}
+        placeholder="Kommentar på fakturan, t.ex. 2026-06-29 --> 2026-07-02 eller fri text"
+        rows={2}
+        maxLength={200}
+        value={rad.kommentar}
+        onChange={(e) => onAndra({ kommentar: e.target.value })}
+        className={`${liten} col-span-full resize-y`}
+      />
       {visaKonto && (
         <label className="col-span-full flex items-center gap-2 text-[12px] text-bok-meta">
           Intäktskonto

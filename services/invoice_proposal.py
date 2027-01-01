@@ -125,7 +125,7 @@ def invoice_draft_body(
     from services.draft_service import card_rows, period_name
     from services.invoice import invoice_booking_rows
     from services.invoice_issue import InvoiceIssueService
-    from services.pdf_export import delivery_text
+    from services.pdf_export import comment_text
 
     rows = []
     net = 0
@@ -137,7 +137,10 @@ def invoice_draft_body(
             {
                 "text": row.description,
                 "article_number": row.article_number,
-                "delivery": delivery_text(*_row_delivery(row, draft)) or None,
+                "delivery": comment_text(
+                    *_row_delivery(row, draft), row.comment, draft.invoice_date
+                )
+                or None,
                 "quantity_centi": quantity_centi,
                 "unit": row.unit or "st",
                 "unit_price_ore": row.unit_price,
@@ -733,6 +736,7 @@ class InvoiceProposalService:
                                 r.delivery_from, r.delivery_to, r.delivery_month
                             )
                             or None,
+                            "comment": r.comment,
                         }
                         for r in invoice.rows
                     ],
@@ -1146,6 +1150,7 @@ def _fields_from_draft(draft) -> Dict[str, Any]:
                 "delivery_from": r.delivery_from,
                 "delivery_to": r.delivery_to,
                 "delivery_month": r.delivery_month,
+                "comment": r.comment,
             }
             for r in draft.rows
         ],

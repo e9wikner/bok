@@ -107,7 +107,9 @@ marks it sent. Bok sends no e-mail. The marking is append-only (migration 064,
 `invoice_sending_revocations` refuse UPDATE/DELETE, at most one current marking
 per issued invoice, undone by a revocation row. `POST /invoices/{id}/sent` and
 `/sent/undo` are `human_only`. `invoices.status = 'sent'` is set at issuing and
-does not mean sent; read `sent_on` in `GET /invoices`. The form saved over a
+does not mean sent; read `sent_on` in `GET /invoices`. Each row has a Kommentar,
+printed in the PDF's KOMMENTAR column: a first line that is a date, period or
+month becomes the row's delivery, the rest its `comment` (migration 065). The form saved over a
 pending proposal (`POST /invoice-drafts/{id}/replace`, `human_only`) replaces it
 in the thread as `andra_fakturautkast` does; `discard` rejects it.
 

@@ -409,6 +409,7 @@ class InvoiceDraftService:
             "delivery_to": delivery_to,
             "delivery_month": delivery_month,
             "article_number": article_number,
+            "comment": (row.get("comment") or "").strip() or None,
         }
 
     def _resolve_period_id(self, invoice_date: date) -> str:

@@ -163,6 +163,7 @@ def _invoice_row_to_dict(r) -> dict:
         "delivery_from": r.delivery_from,
         "delivery_to": r.delivery_to,
         "delivery_month": r.delivery_month,
+        "comment": r.comment,
         "amount_ex_vat": r.amount_ex_vat,
         "vat_amount": r.vat_amount,
         "amount_inc_vat": r.amount_inc_vat,

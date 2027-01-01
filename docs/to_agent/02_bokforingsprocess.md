@@ -274,7 +274,8 @@ PUT /api/v1/invoice-drafts/{draft_id}
 Utkastet har `invoice_number`, `customer_address`, `reference` (Er referens) och
 rader med `description`, `quantity` (decimalt), `unit`, `unit_price` i öre,
 `vat_code` och `article_number`. `delivery_from`/`delivery_to` eller
-`delivery_month` sätts på utkastet eller per rad.
+`delivery_month` sätts på utkastet eller per rad. `comment` är radens fria text
+i kolumnen KOMMENTAR, efter leveransen.
 
 `POST /api/v1/invoice-drafts/{draft_id}/issue` kräver att användaren är
 inloggad; agenten får `403 human_only`. Först när användaren utfärdar bokförs

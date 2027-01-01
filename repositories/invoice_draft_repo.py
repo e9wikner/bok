@@ -100,6 +100,7 @@ class InvoiceDraftRepository:
         delivery_to=None,
         delivery_month: Optional[str] = None,
         article_number: Optional[str] = None,
+        comment: Optional[str] = None,
     ) -> InvoiceDraftRow:
         row_id = str(uuid.uuid4())
         now = datetime.now()
@@ -111,8 +112,8 @@ class InvoiceDraftRepository:
                 (id, draft_id, article_id, description, quantity, unit_price, vat_code,
                  revenue_account, amount_ex_vat, vat_amount, amount_inc_vat, source_note,
                  created_at, quantity_centi, unit, delivery_from, delivery_to,
-                 delivery_month, article_number)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 delivery_month, article_number, comment)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 row_id,
@@ -134,6 +135,7 @@ class InvoiceDraftRepository:
                 _iso(delivery_to),
                 delivery_month,
                 article_number,
+                comment,
             ),
         )
         return InvoiceDraftRow(
@@ -156,6 +158,7 @@ class InvoiceDraftRepository:
             delivery_to=as_date(delivery_to),
             delivery_month=delivery_month,
             article_number=article_number,
+            comment=comment,
         )
 
     @staticmethod
@@ -362,4 +365,5 @@ class InvoiceDraftRepository:
             delivery_to=as_date(row["delivery_to"]),
             delivery_month=row["delivery_month"],
             article_number=row["article_number"],
+            comment=row["comment"],
         )
