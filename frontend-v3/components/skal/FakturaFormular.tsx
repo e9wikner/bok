@@ -454,8 +454,9 @@ export function FakturaFormular({
 function OmUtfarda() {
   return (
     <p className="m-0 text-[12px] leading-[1.5] text-bok-meta">
-      Utfärda bokför fakturan (1510 mot intäkt och moms) och skapar PDF:en. Den går inte att ändra efteråt; en felaktig
-      faktura rättas med en kreditfaktura.
+      Utfärda bokför fakturan (1510 mot intäkt och moms) och skapar PDF:en. Den går inte att ändra efteråt. En felaktig
+      faktura ska rättas med en kreditfaktura, och det kan Bok inte skapa ännu. Nästa steg är att skicka den: den står
+      då under Att skicka.
     </p>
   );
 }

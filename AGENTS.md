@@ -122,6 +122,8 @@ empty, and computes the notes on figures to check and possible duplicates
 itself. `ny likadan` on an issued invoice opens the form from its
 `source_draft_id`, in the web only: a delivery month moves with the invoice
 date, an exact delivery date is dropped and said so.
+`FakturaGuide.tsx` explains the whole flow at the top of the view, in the words
+of the buttons and sections: rename one there too.
 
 In a thread, an invoice draft is proposed as a card (`foresla_faktura`,
 `services/invoice_proposal.py`, migration 039). The draft behind a pending card

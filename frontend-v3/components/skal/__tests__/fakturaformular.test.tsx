@@ -68,6 +68,7 @@ function skriv(text: string) {
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
   get.mockReset().mockImplementation((url: string) => {
     if (url === "/api/v1/customers") return Promise.resolve({ data: { customers: [KUND] } });
     if (url === "/api/v1/articles") return Promise.resolve({ data: { articles: [ARTIKEL] } });
@@ -75,6 +76,29 @@ beforeEach(() => {
     return Promise.resolve({ data: UTKAST });
   });
   post.mockReset();
+});
+
+describe("guiden", () => {
+  it("är öppen från början, går att dölja och förblir dold", () => {
+    const { unmount } = visa();
+    const guide = () => screen.getByRole("region", { name: "Så fakturerar du" });
+    expect(within(guide()).getAllByText(/^(ny likadan|Utfärda|markera skickad|registrera betalning)$/)).toHaveLength(4);
+
+    fireEvent.click(within(guide()).getByRole("button", { name: /Så fakturerar du/ }));
+    expect(within(guide()).queryByText("markera skickad")).toBeNull();
+    unmount();
+
+    visa();
+    expect(within(guide()).queryByText("markera skickad")).toBeNull();
+    fireEvent.click(within(guide()).getByRole("button", { name: /Så fakturerar du/ }));
+    expect(within(guide()).getByText("markera skickad")).toBeInTheDocument();
+  });
+
+  it("ger plats åt formuläret", () => {
+    visa();
+    fireEvent.click(screen.getByRole("button", { name: "Ny faktura" }));
+    expect(screen.queryByRole("region", { name: "Så fakturerar du" })).toBeNull();
+  });
 });
 
 describe("fältet", () => {

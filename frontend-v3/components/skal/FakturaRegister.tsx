@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FakturaFormular } from "@/components/skal/FakturaFormular";
+import { FakturaGuide } from "@/components/skal/FakturaGuide";
 import { FAKTURA_FORMULAR_ID, useFakturaFormular } from "@/components/skal/FakturaKontext";
 import { FALT, Knapp, Rubrik } from "@/components/skal/Formular";
 import { ArtikelFormular, KundFormular, Ruta } from "@/components/skal/RegisterFormular";
@@ -46,6 +47,7 @@ export function FakturaAtgarder() {
               Ny artikel
             </Knapp>
           </div>
+          <FakturaGuide />
         </div>
       )}
       {fakturaOppen && faktura?.oppet && (
@@ -104,10 +106,14 @@ function FakturaFalt({ text, onText }: { text: string; onText: (t: string) => vo
         if (text.trim() && !fyll.isPending) fyll.mutate(text.trim());
       }}
     >
+      <label htmlFor="faktura-falt" className="text-[14px] font-medium text-bok-text">
+        Vad ska faktureras?
+      </label>
       <div className="flex gap-2">
         <input
-          aria-label="Vad ska faktureras?"
-          placeholder="Vad ska faktureras? T.ex. Acme, 42 timmar i december"
+          id="faktura-falt"
+          aria-describedby="faktura-falt-hjalp"
+          placeholder="T.ex. Acme, 42 timmar i december"
           maxLength={1000}
           value={text}
           disabled={fyll.isPending}
@@ -116,6 +122,10 @@ function FakturaFalt({ text, onText }: { text: string; onText: (t: string) => vo
         />
         <Knapp disabled={fyll.isPending || !text.trim()}>{fyll.isPending ? "Fyller i…" : "Fyll i"}</Knapp>
       </div>
+      <p id="faktura-falt-hjalp" className="m-0 text-[12px] leading-[1.5] text-bok-meta">
+        Agenten fyller i fakturan och du kontrollerar den. Inget sparas eller bokförs förrän du trycker Utfärda eller
+        Spara utkast.
+      </p>
       {fyll.isError && <VyBanner ton="fel" text={fyllFel(fyll.error)} />}
     </form>
   );
