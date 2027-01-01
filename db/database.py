@@ -40,16 +40,26 @@ class Database:
         self._local = threading.local()
 
     def _get_connection(self) -> sqlite3.Connection:
-        """Get thread-local database connection."""
+        """Get thread-local database connection.
+
+        A thread can outlive a change of `db_path`: anyio's worker threads are
+        shared by the whole process, and the tests give each test its own file.
+        A connection to another file than the current one is replaced.
+        """
         conn = getattr(self._local, "connection", None)
+        if conn is not None and self._local.path != self.db_path:
+            self.disconnect()
+            conn = None
         if conn is None:
-            conn = sqlite3.connect(self.db_path)
+            path = self.db_path
+            conn = sqlite3.connect(path)
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA foreign_keys = ON")
             conn.execute(
                 "PRAGMA journal_mode = WAL"
             )  # Better concurrent read performance
             self._local.connection = conn
+            self._local.path = path
         return conn
 
     def connect(self) -> sqlite3.Connection:
