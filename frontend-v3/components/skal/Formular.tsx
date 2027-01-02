@@ -36,13 +36,17 @@ export function Knapp({
   type = "submit",
   onClick,
   sekundar,
+  liten,
 }: {
   children: React.ReactNode;
   disabled?: boolean;
   type?: "submit" | "button";
   onClick?: () => void;
   sekundar?: boolean;
+  /** I en rad i listan. */
+  liten?: boolean;
 }) {
+  const matt = liten ? "px-3 py-[5px] text-[13px]" : "px-4 py-[8px] text-[14px]";
   return (
     <button
       type={type}
@@ -50,8 +54,8 @@ export function Knapp({
       onClick={onClick}
       className={
         sekundar
-          ? "rounded-md border border-bok-linje px-4 py-[8px] text-[14px] text-bok-text hover:bg-bok-yta-svag disabled:opacity-60"
-          : "rounded-md bg-bok-black px-4 py-[8px] text-[14px] text-bok-yta hover:bg-bok-black-hover disabled:opacity-60"
+          ? `rounded-md border border-bok-linje ${matt} text-bok-text hover:bg-bok-yta-svag disabled:opacity-60`
+          : `rounded-md bg-bok-black ${matt} text-bok-yta hover:bg-bok-black-hover disabled:opacity-60`
       }
     >
       {children}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FALT, Falt, Knapp } from "@/components/skal/Formular";
 import { ArtikelFormular, KundFormular, Ruta } from "@/components/skal/RegisterFormular";
 import { VyBanner } from "@/components/skal/VyBanner";
@@ -19,15 +19,19 @@ import {
   type FakturaForm,
   type FormRad,
   type IfylltForm,
+  type UtkastSvar,
   fakturaApi,
   forfallodag,
   formFranUtkast,
+  forslagFranUtkast,
   flyttaManad,
   kopiaFranUtkast,
   kundVillkor,
   lasKommentar,
+  manadsnamn,
   medManad,
   nyttForm,
+  skrivKommentar,
   radBelopp,
   radFranArtikel,
   serverFel,
@@ -46,37 +50,38 @@ const FRI_RAD = "";
 const LANK = "bok-mono text-[12px] text-bok-lank underline-offset-2 hover:underline";
 
 /**
- * Ny faktura, eller ett utkast som ändras (`draftId`): agentens förslag
- * eller ett eget. En ny kan vara ifylld: en kopia av en utfärdad faktura
- * (`kopiaAv`, utkastet den kom ur) eller det agenten läst ut ur fältet överst
- * (`ifylld`). Det senare visas först som en färdig faktura att granska, om
- * inget saknas.
+ * Ny faktura, eller ett utkast som ändras (`draftId`): agentens förslag eller
+ * ett eget. En ny är alltid förifylld: ur den förra fakturan (allt utom
+ * antalet), ur en vald faktura (`kopiaAv`) eller ur det agenten läst ut ur
+ * fältet (`ifylld`). Oftast återstår att skriva antalet och trycka.
  *
- * Så litet som möjligt: kund, artikel, antal och kommentar. Det som redan är
- * ifyllt ur serien, kunden eller artikeln — datum, nummer, villkor, och radens
- * text, pris, moms och konto — står som en rad text med `ändra`. Varje rad har en kommentar, som
- * hamnar i fakturans kolumn KOMMENTAR: datumen raden gäller, eller fri text.
- * Utan datum där är fakturadatumet radens leveransdatum.
- * Villkoret förifylls med kundens och kan ändras per faktura. Servern fyller
- * adress och e-post ur kunden.
+ * Det som redan är ifyllt ur serien, kunden eller artikeln står som en rad
+ * text med `ändra`. Radens leverans är ett val där det som gäller alltid är
+ * markerat: en månad, eller fakturadatumet. Annan text på raden, eller en
+ * period, skrivs under `+ kommentar`.
  *
- * `Spara utkast` lägger fakturan under Att utfärda. `Utfärda` sparar och
- * utfärdar i samma tryck: fakturan bokförs och PDF:en skapas, och den står
- * sedan under Att skicka.
+ * `Utfärda och bokför` sparar och utfärdar i samma tryck; sedan visas
+ * fakturan med `Skicka` (`onUtfardad`).
  */
 export function FakturaFormular({
   draftId,
   kopiaAv,
   ifylld,
+  notering,
   onKlar,
+  onUtfardad,
 }: {
   draftId?: string;
   kopiaAv?: string;
   ifylld?: IfylltForm;
+  /** Varför agenten inte kunde fylla i formuläret. */
+  notering?: string;
   /** `sparad`: fakturan är utfärdad eller utkastet sparat, inte avbrutet. */
   onKlar: (sparad?: boolean) => void;
+  onUtfardad: (invoiceId: string, nummer: string) => void;
 }) {
   const kallId = draftId ?? kopiaAv;
+  const tomStart = !kallId && !ifylld;
   const rubrik = draftId ? "Ändra faktura" : "Ny faktura";
   const queryClient = useQueryClient();
   const kunder = useKunder();
@@ -98,9 +103,20 @@ export function FakturaFormular({
     gcTime: 0,
   });
 
-  const [form, setForm] = useState<FakturaForm | null>(() => ifylld?.form ?? (kallId ? null : nyttForm()));
-  const [noteringar, setNoteringar] = useState<string[]>(ifylld?.noteringar ?? []);
-  const [granskar, setGranskar] = useState(!!ifylld);
+  const forra = useQuery({
+    queryKey: [...FAKTUROR_NYCKEL, "forra"],
+    queryFn: () => fakturaApi.forra(),
+    enabled: tomStart,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+  const [form, setForm] = useState<FakturaForm | null>(ifylld?.form ?? null);
+  const [noteringar, setNoteringar] = useState<string[]>(ifylld?.noteringar ?? (notering ? [notering] : []));
+  // Raderna är ännu bara förslaget ur den förra fakturan: ett kundbyte får
+  // byta dem mot den kundens.
+  const radernaOrorda = useRef(tomStart);
   // Det utkast som sparats senast; ett ersatt förslag får ett nytt id.
   const [aktuelltId, setAktuelltId] = useState<string | undefined>(draftId);
   const [nyKund, setNyKund] = useState(false);
@@ -118,6 +134,13 @@ export function FakturaFormular({
     setForm({ ...kopia.form, nummer: nummer.data ?? "" });
     setNoteringar(kopia.noteringar);
   }, [draftId, utkast.data, form, nummer.data]);
+  useEffect(() => {
+    if (!tomStart || form !== null || forra.isPending) return;
+    // Ingen förra faktura, eller den gick inte att läsa: ett tomt formulär.
+    const forslag = forra.data ? forslagFranUtkast(forra.data) : { form: nyttForm(), noteringar: [] };
+    setForm({ ...forslag.form, nummer: nummer.data ?? "" });
+    setNoteringar((n) => [...n, ...forslag.noteringar]);
+  }, [tomStart, form, forra.isPending, forra.data, nummer.data]);
   useEffect(() => {
     if (!draftId && nummer.data) setForm((f) => (f && !f.nummer ? { ...f, nummer: nummer.data } : f));
   }, [draftId, nummer.data]);
@@ -147,7 +170,7 @@ export function FakturaFormular({
   if (!form) {
     return (
       <Ruta rubrik={rubrik}>
-        <div className="bok-mono text-[12px] text-bok-meta">{kopiaAv ? "Läser den förra fakturan…" : "Läser utkastet…"}</div>
+        <div className="bok-mono text-[12px] text-bok-meta">{draftId ? "Läser utkastet…" : "Läser den förra fakturan…"}</div>
       </Ruta>
     );
   }
@@ -156,19 +179,39 @@ export function FakturaFormular({
     setFel(null);
     setForm((f) => (f ? { ...f, ...andring } : f));
   };
+  const sattRader = (rader: FormRad[]) => {
+    radernaOrorda.current = false;
+    satt({ rader });
+  };
   const sattRad = (nyckel: string, andring: Partial<FormRad>) =>
-    satt({ rader: form.rader.map((r) => (r.nyckel === nyckel ? { ...r, ...andring } : r)) });
+    sattRader(form.rader.map((r) => (r.nyckel === nyckel ? { ...r, ...andring } : r)));
   const valjArtikel = (rad: FormRad, artikelId: string) => {
     const a = artikelLista.find((x) => x.id === artikelId);
     const ny = a ? radFranArtikel(a, rad.antal) : { ...tomRad(), antal: rad.antal };
-    satt({ rader: form.rader.map((r) => (r.nyckel === rad.nyckel ? { ...ny, nyckel: rad.nyckel, kommentar: r.kommentar } : r)) });
+    sattRader(form.rader.map((r) => (r.nyckel === rad.nyckel ? { ...ny, nyckel: rad.nyckel, kommentar: r.kommentar } : r)));
   };
 
   const kund: Kund | undefined = kundLista.find((k) => k.id === form.kundId);
   const villkor = villkorDagar(form.villkor) ?? 0;
-  /** Byter kund, och villkoret till kundens. */
-  const valjKund = (kundId: string, lista: Kund[] = kundLista) =>
-    satt({ kundId, villkor: String(kundVillkor(lista, kundId)) });
+  /** Byter kund, och villkoret till kundens. Orörda rader blir den kundens förra. */
+  const valjKund = (kundId: string, lista: Kund[] = kundLista) => {
+    satt({ kundId, villkor: String(kundVillkor(lista, kundId)), ...(radernaOrorda.current ? { referens: "" } : {}) });
+    const namn = lista.find((k) => k.id === kundId)?.name;
+    if (!radernaOrorda.current || !namn) return;
+    // Det som gällde den förra kundens rader.
+    setNoteringar([]);
+    const byt = (u: UtkastSvar | null) => {
+      if (!radernaOrorda.current) return;
+      const forslag = u ? forslagFranUtkast(u) : null;
+      setForm((f) =>
+        f?.kundId === kundId
+          ? { ...f, rader: forslag?.form.rader ?? [tomRad()], referens: forslag?.form.referens ?? "" }
+          : f
+      );
+      setNoteringar(forslag?.noteringar ?? []);
+    };
+    fakturaApi.forra(namn).then(byt, () => byt(null));
+  };
   const s = summor(form.rader);
   const upptagen = lage !== "redo";
 
@@ -228,7 +271,8 @@ export function FakturaFormular({
     if (utfall.utfall === "utfardad") {
       utfardandeKlart(queryClient, id, utfall.invoice_id);
       invalidera(true);
-      onKlar(true);
+      if (utfall.invoice_id) onUtfardad(utfall.invoice_id, form.nummer.trim());
+      else onKlar(true);
       return;
     }
     taBortUtfardande(queryClient, id);
@@ -237,35 +281,6 @@ export function FakturaFormular({
     else if (utfall.utfall === "ersatt") setFel("Förslaget hann ersättas. Stäng och öppna det nya.");
     else setFel("Svaret kom inte fram. Utkastet är sparat; försök igen — ett utkast kan bara bli en faktura.");
   };
-
-  if (granskar && kunder.isLoading) {
-    return (
-      <Ruta rubrik={rubrik}>
-        <div className="bok-mono text-[12px] text-bok-meta">Läser kunderna…</div>
-      </Ruta>
-    );
-  }
-  if (granskar && kund && !validera(form)) {
-    return (
-      <Ruta rubrik={rubrik}>
-        <Granska form={form} kund={kund} forfaller={forfallodag(form.datum, villkor)} />
-        <Noteringar noteringar={noteringar} />
-        {fel && <VyBanner ton="fel" text={fel} />}
-        <div className="flex flex-wrap gap-3">
-          <Knapp type="button" disabled={upptagen} onClick={() => void utfarda()}>
-            {lage === "utfardar" ? "Utfärdar…" : "Utfärda"}
-          </Knapp>
-          <Knapp type="button" sekundar disabled={upptagen} onClick={() => setGranskar(false)}>
-            Ändra
-          </Knapp>
-          <Knapp type="button" sekundar disabled={upptagen} onClick={() => onKlar()}>
-            Avbryt
-          </Knapp>
-        </div>
-        <OmUtfarda />
-      </Ruta>
-    );
-  }
 
   const artikelRad = form.rader.find((r) => r.nyckel === blirArtikel);
 
@@ -384,13 +399,13 @@ export function FakturaFormular({
               onArtikel={(id) => valjArtikel(rad, id)}
               onAndra={(a) => sattRad(rad.nyckel, a)}
               onBlirArtikel={() => setBlirArtikel(rad.nyckel)}
-              onTaBort={() => satt({ rader: form.rader.filter((r) => r.nyckel !== rad.nyckel) })}
+              onTaBort={() => sattRader(form.rader.filter((r) => r.nyckel !== rad.nyckel))}
             />
           ))}
           <div>
             <button
               type="button"
-              onClick={() => satt({ rader: [...form.rader, tomRad()] })}
+              onClick={() => sattRader([...form.rader, tomRad()])}
               className="bok-mono text-[12px] text-bok-lank underline-offset-2 hover:underline"
             >
               + rad
@@ -409,7 +424,7 @@ export function FakturaFormular({
 
         <div className="flex flex-wrap gap-3">
           <Knapp type="button" disabled={upptagen} onClick={() => void utfarda()}>
-            {lage === "utfardar" ? "Utfärdar…" : "Utfärda"}
+            {lage === "utfardar" ? "Utfärdar…" : "Utfärda och bokför"}
           </Knapp>
           <Knapp sekundar disabled={upptagen}>
             {lage === "sparar" ? "Sparar…" : "Spara utkast"}
@@ -418,7 +433,6 @@ export function FakturaFormular({
             Avbryt
           </Knapp>
         </div>
-        <OmUtfarda />
       </form>
 
       {/* Ett eget formulär, därför utanför fakturans. */}
@@ -451,59 +465,10 @@ export function FakturaFormular({
   );
 }
 
-function OmUtfarda() {
-  return (
-    <p className="m-0 text-[12px] leading-[1.5] text-bok-meta">
-      Utfärda bokför fakturan (1510 mot intäkt och moms) och skapar PDF:en. Den går inte att ändra efteråt. En felaktig
-      faktura ska rättas med en kreditfaktura, och det kan Bok inte skapa ännu. Nästa steg är att skicka den: den står
-      då under Att skicka.
-    </p>
-  );
-}
-
 /** Det som ska kontrolleras i ett ifyllt formulär. */
 function Noteringar({ noteringar }: { noteringar: string[] }) {
   if (noteringar.length === 0) return null;
   return <VyBanner ton="varning" text={noteringar.join(" ")} />;
-}
-
-/** Fakturan som agenten läste ut den, färdig att utfärda. */
-function Granska({ form, kund, forfaller }: { form: FakturaForm; kund: Kund; forfaller: string }) {
-  const s = summor(form.rader);
-  return (
-    <div className="flex flex-col gap-2" data-testid="faktura-granska">
-      <div>
-        <div className="text-[15px] font-medium text-bok-text">{kund.name}</div>
-        <div className="bok-mono text-[12px] leading-[1.5] text-bok-meta">
-          {[
-            `Faktura ${form.nummer}`,
-            form.datum,
-            `förfaller ${forfaller}`,
-            form.referens ? `er referens ${form.referens}` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-      </div>
-      {form.rader.map((r) => (
-        <div key={r.nyckel} className="flex items-baseline justify-between gap-4 border-b border-bok-linje-svagast pb-2">
-          <div className="min-w-0">
-            <div className="text-[14px] text-bok-text">{r.text}</div>
-            <div className="bok-mono whitespace-pre-line text-[12px] leading-[1.5] text-bok-meta">
-              {`${r.antal} ${r.enhet} à ${r.pris} kr · moms ${momsText(r.moms)}`}
-              {`\n${r.kommentar || `levererat ${form.datum}`}`}
-            </div>
-          </div>
-          <span className="bok-mono bok-tal shrink-0 text-[14px] text-bok-text">{formatBelopp(radBelopp(r) ?? 0)}</span>
-        </div>
-      ))}
-      <div className="flex flex-col items-end gap-[2px] text-[14px]">
-        <SummaRad text="Exkl. moms" ore={s.exklMoms} />
-        <SummaRad text="Moms" ore={s.moms} />
-        <SummaRad text="Att betala" ore={s.attBetala} stark />
-      </div>
-    </div>
-  );
 }
 
 function SummaRad({ text, ore, stark }: { text: string; ore: number; stark?: boolean }) {
@@ -549,8 +514,12 @@ function RadFalt({
   const oppen = utfalld || visaAllt || !rad.artikelId;
   const belopp = radBelopp(rad);
   const pris = kronorTillOre(rad.pris);
-  const manad = (steg: number) => onAndra({ kommentar: medManad(rad.kommentar, flyttaManad(datum.slice(0, 7), steg)) });
-  const vald = lasKommentar(rad.kommentar).leverans?.manad;
+  const { leverans, text: friText } = lasKommentar(rad.kommentar);
+  const vald = leverans?.manad ?? null;
+  const [visaKommentar, setVisaKommentar] = useState(() => !!friText || (!!leverans && !vald));
+  const valjLeverans = (m: string | null) => onAndra({ kommentar: medManad(rad.kommentar, m) });
+  const denna = /^\d{4}-\d{2}-\d{2}$/.test(datum) ? datum.slice(0, 7) : null;
+  const manader = [...new Set([...(denna ? [flyttaManad(denna, -1), denna] : []), ...(vald ? [vald] : [])])].sort();
   const liten =
     "bok-mono rounded-md border border-bok-linje bg-bok-yta px-2 py-[6px] text-[13px] text-bok-text focus:border-bok-lank focus:outline-none";
   return (
@@ -577,6 +546,8 @@ function RadFalt({
           aria-label={`Antal, rad ${nummer}`}
           inputMode="decimal"
           placeholder="Antal"
+          // Det enda som återstår i en förifylld faktura.
+          autoFocus={nummer === 1 && rad.antal === ""}
           value={rad.antal}
           onChange={(e) => onAndra({ antal: e.target.value })}
           className={`${liten} w-[70px] text-right`}
@@ -666,30 +637,48 @@ function RadFalt({
         </div>
       )}
 
-      <textarea
-        aria-label={`Kommentar, rad ${nummer}`}
-        placeholder="Kommentar på fakturan: månad, datum eller fri text"
-        rows={2}
-        maxLength={200}
-        value={rad.kommentar}
-        onChange={(e) => onAndra({ kommentar: e.target.value })}
-        className={`${liten} resize-y`}
-      />
-      {/^\d{4}-\d{2}-\d{2}$/.test(datum) && (
-        <div className="flex gap-3">
-          {([["förra månaden", -1], ["denna månad", 0]] as const).map(([text, steg]) => (
-            <button
-              key={steg}
-              type="button"
-              aria-pressed={vald === flyttaManad(datum.slice(0, 7), steg)}
-              onClick={() => manad(steg)}
-              className={LANK}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[12px] text-bok-meta">Levererat</span>
+        {manader.map((m) => (
+          <Val key={m} text={manadsnamn(m)} vald={vald === m} onValj={() => valjLeverans(m)} />
+        ))}
+        {leverans && !vald ? (
+          <Val text={skrivKommentar(leverans, null)} vald onValj={() => undefined} />
+        ) : null}
+        {denna && <Val text={datum} vald={!leverans} onValj={() => valjLeverans(null)} />}
+        {!visaKommentar && (
+          <button type="button" onClick={() => setVisaKommentar(true)} className={LANK}>
+            + kommentar
+          </button>
+        )}
+      </div>
+      {visaKommentar && (
+        <textarea
+          aria-label={`Kommentar, rad ${nummer}`}
+          placeholder="Kommentar på fakturan"
+          rows={2}
+          maxLength={200}
+          value={rad.kommentar}
+          onChange={(e) => onAndra({ kommentar: e.target.value })}
+          className={`${liten} resize-y`}
+        />
       )}
     </div>
+  );
+}
+
+/** Ett val bland flera, där det valda är ifyllt. */
+function Val({ text, vald, onValj }: { text: string; vald: boolean; onValj: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={vald}
+      onClick={onValj}
+      className={`rounded-full border px-3 py-[3px] text-[12px] ${
+        vald ? "border-bok-black bg-bok-black text-bok-yta" : "border-bok-linje text-bok-text-2 hover:bg-bok-yta-svag"
+      }`}
+    >
+      {text}
+    </button>
   );
 }

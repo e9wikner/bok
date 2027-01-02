@@ -380,7 +380,7 @@ function pdfNamn(nummer: string | number | null): string {
   return `Faktura-${nummer ?? "utan-nummer"}.pdf`;
 }
 
-function skickaData(f: Faktura): VyRadData["skicka"] {
+export function skickaData(f: Faktura): NonNullable<VyRadData["skicka"]> {
   return {
     invoiceId: f.id,
     pdfUrl: f.pdf_url ?? null,
@@ -391,7 +391,7 @@ function skickaData(f: Faktura): VyRadData["skicka"] {
   };
 }
 
-/** En obetald faktura som inte är skickad: PDF, e-post och `markera skickad`. */
+/** En obetald faktura som inte är skickad: knappen `Skicka`. */
 function attSkickaRad(f: Faktura): VyRadData {
   const forfallen = f.is_overdue;
   return {
@@ -571,7 +571,7 @@ export function faktureringVy(lista: Fakturalista, extra?: FaktureringExtra): Vy
               : `${obetaldaTotalt} obetald${obetaldaTotalt === 1 ? "" : "a"}`,
     period: `${ar ? `${ar.start} – ${ar.end} · ${antal} fakturor` : `${antal} fakturor i systemet`} · belopp exkl. moms`,
     sektioner,
-    fot: "Skriv vad som ska faktureras, eller utgå från en tidigare faktura med ny likadan. Utfärda den, skicka PDF:en och markera den som skickad.",
+    fot: "",
   };
 }
 

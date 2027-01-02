@@ -14,6 +14,7 @@
  */
 
 import apiClient from "@/lib/api";
+import type { Faktura } from "@/lib/skal/betala";
 import { type Artikel, type Kund, kronorTillOre } from "@/lib/skal/kunder";
 
 export { kronorTillOre };
@@ -202,9 +203,14 @@ export function skrivKommentar(leverans: Leverans | null, text: string | null): 
   return [rad, text ?? ""].filter(Boolean).join("\n");
 }
 
-/** Kommentaren med leveransen satt till en månad; den fria texten står kvar. */
-export function medManad(kommentar: string, manad: string): string {
-  return skrivKommentar({ from: null, to: null, manad }, lasKommentar(kommentar).text);
+/** Kommentaren med leveransen satt till en månad, eller ingen; den fria texten står kvar. */
+export function medManad(kommentar: string, manad: string | null): string {
+  return skrivKommentar(manad ? { from: null, to: null, manad } : null, lasKommentar(kommentar).text);
+}
+
+/** "2026-12" → "december 2026". */
+export function manadsnamn(manad: string): string {
+  return skrivKommentar({ from: null, to: null, manad }, null);
 }
 
 // ─── Kontroll och request ─────────────────────────────────────────────────
@@ -393,12 +399,31 @@ export function kopiaFranUtkast(u: UtkastSvar, datum: string = idag()): IfylltFo
     }
     if (leverans?.manad) return { ...r, kommentar: medManad(r.kommentar, flyttaManad(leverans.manad, steg)) };
     if (leverans) {
-      noteringar.push(`${rad}Den förra fakturans leveransdatum är borttaget. Skriv det nya i kommentaren.`);
+      noteringar.push(`${rad}Den förra fakturans leveransdatum är borttaget. Välj det nya.`);
       return { ...r, kommentar: text ?? "" };
     }
     return r;
   });
   return { form: { ...gammal, datum, nummer: "", rader }, noteringar };
+}
+
+/**
+ * Den senast utfärdade fakturans utkast, för en kund eller för alla: det som
+ * en ny faktura förifylls ur. `null` när det inte finns någon.
+ */
+export function senasteUtkast(fakturor: Faktura[], kundnamn?: string): string | null {
+  const ordning = (f: Faktura) => `${f.invoice_date} ${f.issued_at ?? ""}`;
+  return (
+    fakturor
+      .filter((f) => f.source_draft_id && (!kundnamn || f.customer_name === kundnamn))
+      .sort((a, b) => ordning(b).localeCompare(ordning(a)))[0]?.source_draft_id ?? null
+  );
+}
+
+/** Den förra fakturan som förslag: allt utom antalet, som är det nya att skriva. */
+export function forslagFranUtkast(u: UtkastSvar, datum: string = idag()): IfylltForm {
+  const { form, noteringar } = kopiaFranUtkast(u, datum);
+  return { form: { ...form, rader: form.rader.map((r) => ({ ...r, antal: "" })) }, noteringar };
 }
 
 /** Kundens förfallovillkor, eller 30 dagar. */
@@ -412,6 +437,16 @@ export const fakturaApi = {
   nastaNummer: async (): Promise<string> => {
     const { data } = await apiClient.get<{ invoice_number: string }>("/api/v1/invoice-drafts/next-number");
     return data.invoice_number;
+  },
+  /** Alla års utfärdade fakturor, oberoende av årsväljaren. */
+  alla: async (): Promise<Faktura[]> => {
+    const { data } = await apiClient.get<{ invoices: Faktura[] }>("/api/v1/invoices");
+    return data.invoices;
+  },
+  /** Den förra fakturan, till kunden eller över huvud taget; `null` utan någon. */
+  forra: async (kundnamn?: string): Promise<UtkastSvar | null> => {
+    const id = senasteUtkast(await fakturaApi.alla(), kundnamn);
+    return id ? fakturaApi.utkast(id) : null;
   },
   utkast: async (id: string): Promise<UtkastSvar> => {
     const { data } = await apiClient.get<UtkastSvar>(`/api/v1/invoice-drafts/${encodeURIComponent(id)}`);
@@ -442,19 +477,14 @@ export const fakturaApi = {
   },
 };
 
-/** Varför fältet inte gav någon faktura, och vad man gör i stället. */
+/** Varför agenten inte fyllde i fakturan; formuläret öppnas ändå. */
 export function fyllFel(e: unknown): string {
   const d = (e as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
   const kod = d && typeof d === "object" ? (d as { code?: unknown }).code : undefined;
-  const orsak =
-    kod === "not_understood"
-      ? "Agenten kunde inte göra en faktura av texten. Skriv om den"
-      : kod === "agent_disabled"
-        ? "Agenten är avstängd. Skriv fakturan själv"
-        : kod === "budget_exhausted"
-          ? "Agentens dagsbudget är slut. Skriv fakturan själv"
-          : "Agenten svarade inte. Försök igen";
-  return `${orsak}${kod === "agent_disabled" || kod === "budget_exhausted" ? "" : ", eller skriv fakturan själv"} med Ny faktura.`;
+  if (kod === "not_understood") return "Agenten förstod inte texten. Fyll i fakturan här.";
+  if (kod === "agent_disabled") return "Agenten är avstängd. Fyll i fakturan här.";
+  if (kod === "budget_exhausted") return "Agentens dagsbudget är slut. Fyll i fakturan här.";
+  return "Agenten svarade inte. Fyll i fakturan här.";
 }
 
 /** Serverns felmeddelande ur ett axios-fel, annars `reserv`. */

@@ -341,7 +341,8 @@ describe("Vyn Fakturering (testfall 37)", () => {
       meta: "utkast utan nummer · fakturadatum 2026-06-01",
     });
     expect(vy.status).toBe("2 att utfärda");
-    expect(vy.fot).toMatch(/Utfärda den/);
+    // Raderna bär sina nästa steg som knappar; vyn har ingen hjälptext.
+    expect(vy.fot).toBe("");
   });
 
   it("den optimistiska raden: utfärdas… och sedan ny i Att skicka", () => {

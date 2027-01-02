@@ -46,11 +46,11 @@ describe("raden", () => {
         <VyRad titel="QRTECH" meta="2026-1" hoger="28 000" betalning={{ invoiceId: "f1", kvar: 2800000 }} />
       </QueryClientProvider>
     );
-    fireEvent.click(screen.getByRole("button", { name: "registrera betalning" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registrera betalning" }));
     expect(screen.getByLabelText("Belopp")).toHaveValue("28000,00");
     fireEvent.change(screen.getByLabelText("Betalningsdag"), { target: { value: "2026-09-15" } });
     fireEvent.change(screen.getByLabelText("Belopp"), { target: { value: "10000" } });
-    fireEvent.click(screen.getByRole("button", { name: "registrera" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bokför betalningen" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith("/api/v1/invoices/f1/payment", {
         amount: 1000000,
@@ -67,8 +67,8 @@ describe("raden", () => {
         <VyRad titel="QRTECH" hoger="" betalning={{ invoiceId: "f1", kvar: 100 }} />
       </QueryClientProvider>
     );
-    fireEvent.click(screen.getByRole("button", { name: "registrera betalning" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registrera betalning" }));
     fireEvent.change(screen.getByLabelText("Belopp"), { target: { value: "5" } });
-    expect(screen.getByRole("button", { name: "registrera" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Bokför betalningen" })).toBeDisabled();
   });
 });

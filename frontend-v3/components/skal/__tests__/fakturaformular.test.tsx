@@ -5,7 +5,7 @@ import { FakturaKontext, useFakturaFormular } from "@/components/skal/FakturaKon
 import { FakturaAtgarder } from "@/components/skal/FakturaRegister";
 import { LikadanLank } from "@/components/skal/FakturaRadLankar";
 
-/** Fältet, granskningen, `ny likadan` och det korta formuläret i Fakturor. */
+/** `Ny faktura`, fältet, `ny likadan`, formuläret och `Skicka` i Fakturor. */
 
 const get = vi.fn();
 const post = vi.fn();
@@ -44,6 +44,23 @@ const UTKAST = {
   ],
 };
 
+const FAKTURA = {
+  id: "i1",
+  invoice_number: "2026-5",
+  customer_name: "Acme AB",
+  invoice_date: "2026-12-02",
+  due_date: "2027-01-01",
+  amount_inc_vat: 4987500,
+  remaining_amount: 4987500,
+  status: "sent",
+  is_overdue: false,
+  issued_at: "2026-12-02T10:00:00",
+  source_draft_id: "d1",
+  pdf_url: "/api/v1/invoices/i1/pdf",
+  sent_on: null,
+  email: { to: "a@acme.example", subject: "Faktura", body: "Hej" },
+};
+
 function Utanfor() {
   // Som raden i listan: länken står kvar när formuläret är öppet.
   return useFakturaFormular() ? <LikadanLank draftId="d1" forsta /> : null;
@@ -64,99 +81,118 @@ function visa() {
 const falt = () => screen.getByLabelText("Vad ska faktureras?");
 function skriv(text: string) {
   fireEvent.change(falt(), { target: { value: text } });
-  fireEvent.click(screen.getByRole("button", { name: "Fyll i" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ny faktura" }));
 }
 
 beforeEach(() => {
-  window.localStorage.clear();
   get.mockReset().mockImplementation((url: string) => {
-    if (url === "/api/v1/customers") return Promise.resolve({ data: { customers: [KUND] } });
+    if (url === "/api/v1/customers") return Promise.resolve({ data: { customers: [KUND, { ...KUND, id: "c2", name: "Beta AB" }] } });
     if (url === "/api/v1/articles") return Promise.resolve({ data: { articles: [ARTIKEL] } });
+    if (url === "/api/v1/invoices") return Promise.resolve({ data: { invoices: [FAKTURA] } });
+    if (url.endsWith("/pdf")) return Promise.reject(new Error("ingen pdf i testet"));
     if (url.endsWith("/next-number")) return Promise.resolve({ data: { invoice_number: "2026-5" } });
     return Promise.resolve({ data: UTKAST });
   });
   post.mockReset();
 });
 
-describe("guiden", () => {
-  it("är öppen från början, går att dölja och förblir dold", () => {
-    const { unmount } = visa();
-    const guide = () => screen.getByRole("region", { name: "Så fakturerar du" });
-    expect(within(guide()).getAllByText(/^(ny likadan|Utfärda|markera skickad|registrera betalning)$/)).toHaveLength(4);
+const utfardaSvar = (url: string) =>
+  Promise.resolve({
+    data: url.endsWith("/fill")
+      ? { ...UTKAST, id: undefined, invoice_number: "2026-5", notes: ["Priset är ändrat."] }
+      : url.endsWith("/issue")
+        ? { invoice_id: "i1", invoice_number: "2026-5", status: "issued" }
+        : { ...UTKAST, id: "d9" },
+  });
+const utfarda = () => fireEvent.click(screen.getByRole("button", { name: "Utfärda och bokför" }));
+const ny = () => fireEvent.click(screen.getByRole("button", { name: "Ny faktura" }));
 
-    fireEvent.click(within(guide()).getByRole("button", { name: /Så fakturerar du/ }));
-    expect(within(guide()).queryByText("markera skickad")).toBeNull();
-    unmount();
-
+describe("Ny faktura", () => {
+  it("är den förra fakturan utan antal: skriv antalet, utfärda, skicka", async () => {
+    post.mockImplementation(utfardaSvar);
     visa();
-    expect(within(guide()).queryByText("markera skickad")).toBeNull();
-    fireEvent.click(within(guide()).getByRole("button", { name: /Så fakturerar du/ }));
-    expect(within(guide()).getByText("markera skickad")).toBeInTheDocument();
+    ny();
+    const antal = await screen.findByLabelText("Antal, rad 1");
+    expect(antal).toHaveValue("");
+    expect(antal).toHaveFocus();
+    await screen.findByText("Acme AB", { selector: "option" });
+    expect(screen.getByLabelText("Kund")).toHaveValue("c1");
+    await waitFor(() => expect(screen.getByTestId("faktura-huvud")).toHaveTextContent("Faktura 2026-5"));
+
+    // Utan antal stannar den, och inget sparas.
+    utfarda();
+    expect(screen.getByText(/Antalet är ett tal/)).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Utfärda och bokför" })).toBeEnabled());
+    fireEvent.change(antal, { target: { value: "10" } });
+    utfarda();
+    const ruta = await screen.findByRole("region", { name: "Faktura 2026-5 är utfärdad" });
+    expect(post.mock.calls.find((c) => c[0] === "/api/v1/invoice-drafts")?.[1]).toMatchObject({
+      customer_id: "c1",
+      rows: [{ article_id: "a1", quantity: "10" }],
+    });
+
+    fireEvent.click(await within(ruta).findByRole("button", { name: "Skicka till a@acme.example" }));
+    expect(within(ruta).getByText("Bifoga Faktura-2026-5.pdf i mejlet.")).toBeInTheDocument();
+    // Att öppna mejlet är inte att ha skickat det.
+    expect(post.mock.calls.map((c) => c[0])).not.toContain("/api/v1/invoices/i1/sent");
+    fireEvent.click(within(ruta).getByRole("button", { name: "Mejlet är skickat" }));
+    await waitFor(() => expect(post.mock.calls.map((c) => c[0])).toContain("/api/v1/invoices/i1/sent"));
+    expect(await screen.findByLabelText("Vad ska faktureras?")).toBeInTheDocument();
   });
 
-  it("ger plats åt formuläret", () => {
+  it("byter raderna med kunden tills något är ifyllt", async () => {
     visa();
-    fireEvent.click(screen.getByRole("button", { name: "Ny faktura" }));
-    expect(screen.queryByRole("region", { name: "Så fakturerar du" })).toBeNull();
+    ny();
+    await screen.findByText("Beta AB", { selector: "option" });
+    // Beta har ingen förra faktura: Acmes priser följer inte med.
+    fireEvent.change(screen.getByLabelText("Kund"), { target: { value: "c2" } });
+    await waitFor(() => expect(screen.getByLabelText("Artikel, rad 1")).toHaveValue(""));
+    fireEvent.change(screen.getByLabelText("Kund"), { target: { value: "c1" } });
+    await waitFor(() => expect(screen.getByLabelText("Artikel, rad 1")).toHaveValue("a1"));
+    fireEvent.change(screen.getByLabelText("Antal, rad 1"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Kund"), { target: { value: "c2" } });
+    await waitFor(() => expect(screen.getByLabelText("Kund")).toHaveValue("c2"));
+    expect(screen.getByLabelText("Antal, rad 1")).toHaveValue("3");
+  });
+
+  it("öppnar ett tomt formulär när den förra inte gick att läsa", async () => {
+    const vanlig = get.getMockImplementation()!;
+    get.mockImplementation((url: string) => (url === "/api/v1/invoices" ? Promise.reject(new Error("nät")) : vanlig(url)));
+    visa();
+    ny();
+    expect(await screen.findByLabelText("Text, rad 1")).toHaveValue("");
   });
 });
 
 describe("fältet", () => {
-  it("visar en färdig faktura, och Utfärda sparar och utfärdar den", async () => {
-    post.mockImplementation((url: string) =>
-      Promise.resolve({
-        data: url.endsWith("/fill")
-          ? { ...UTKAST, id: undefined, invoice_number: "2026-5", notes: ["Priset är ändrat."] }
-          : url.endsWith("/issue")
-            ? { invoice_id: "i1", invoice_number: "2026-5", status: "issued" }
-            : { ...UTKAST, id: "d9" },
-      })
-    );
+  it("fyller i samma formulär, och inget sparas före trycket", async () => {
+    post.mockImplementation(utfardaSvar);
     visa();
     skriv("Acme, 42 timmar i november");
-    const granska = await screen.findByTestId("faktura-granska");
-    expect(post).toHaveBeenCalledWith("/api/v1/invoice-drafts/fill", { text: "Acme, 42 timmar i november" });
-    expect(granska).toHaveTextContent("Acme AB");
-    expect(granska).toHaveTextContent("42 h à 950 kr");
-    expect(granska).toHaveTextContent("november 2026");
+    expect(await screen.findByLabelText("Antal, rad 1")).toHaveValue("42");
+    expect(post.mock.calls).toEqual([["/api/v1/invoice-drafts/fill", { text: "Acme, 42 timmar i november" }]]);
     expect(screen.getByText("Priset är ändrat.")).toBeInTheDocument();
-    // Inget är sparat innan trycket.
-    expect(post).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "november 2026" })).toHaveAttribute("aria-pressed", "true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Utfärda" }));
-    await waitFor(() => expect(post.mock.calls.map((c) => c[0])).toContain("/api/v1/invoice-drafts/d9/issue"));
-    const sparat = post.mock.calls.find((c) => c[0] === "/api/v1/invoice-drafts")?.[1];
-    expect(sparat).toMatchObject({ customer_id: "c1", invoice_number: "2026-5", rows: [{ quantity: "42", delivery_month: "2026-11" }] });
-    // Tömt, så att samma mening inte blir en faktura till.
-    await waitFor(() => expect(falt()).toHaveValue(""));
-  });
-
-  it("öppnar formuläret när antalet saknas", async () => {
-    post.mockResolvedValue({
-      data: { ...UTKAST, rows: [{ ...UTKAST.rows[0], quantity_centi: null }], notes: ["Antalet saknas."] },
+    utfarda();
+    fireEvent.click(await screen.findByRole("button", { name: "Skicka senare" }));
+    expect(post.mock.calls.find((c) => c[0] === "/api/v1/invoice-drafts")?.[1]).toMatchObject({
+      rows: [{ quantity: "42", delivery_month: "2026-11" }],
     });
-    visa();
-    skriv("Acme i november");
-    expect(await screen.findByLabelText("Antal, rad 1")).toHaveValue("");
-    expect(screen.getByText("Antalet saknas.")).toBeInTheDocument();
-    expect(screen.queryByTestId("faktura-granska")).not.toBeInTheDocument();
+    // Tömt, så att samma mening inte blir en faktura till.
+    expect(falt()).toHaveValue("");
   });
 
-  it("säger varför agenten inte svarade och behåller texten", async () => {
+  it("öppnar formuläret med orsaken när agenten inte svarar, och behåller texten", async () => {
     post.mockRejectedValue({ response: { data: { detail: { code: "agent_disabled" } } } });
     visa();
     skriv("Acme 42 h");
-    expect(await screen.findByText(/Agenten är avstängd/)).toBeInTheDocument();
+    expect(await screen.findByLabelText("Antal, rad 1")).toBeInTheDocument();
+    expect(screen.getByText(/Agenten är avstängd/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Avbryt" }));
     expect(falt()).toHaveValue("Acme 42 h");
-  });
-
-  it("Avbryt sparar ingenting", async () => {
-    post.mockResolvedValue({ data: { ...UTKAST, notes: [] } });
-    visa();
-    skriv("Acme 42 h");
-    fireEvent.click(await screen.findByRole("button", { name: "Avbryt" }));
-    expect(falt()).toHaveValue("Acme 42 h");
-    expect(post).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -176,15 +212,16 @@ describe("ny likadan", () => {
 });
 
 describe("det korta formuläret", () => {
-  async function ny() {
+  async function medArtikel() {
     visa();
     fireEvent.click(screen.getByRole("button", { name: "Ny faktura" }));
+    await screen.findByLabelText("Antal, rad 1");
     await screen.findByText("Konsulttimme", { selector: "option" });
     fireEvent.change(screen.getByLabelText("Artikel, rad 1"), { target: { value: "a1" } });
   }
 
   it("visar artikelns uppgifter som text, med fälten bakom ändra", async () => {
-    await ny();
+    await medArtikel();
     const rad = screen.getByTestId("faktura-formular-rad");
     expect(rad).toHaveTextContent("950 kr per h · moms 25 %");
     expect(within(rad).queryByLabelText("Pris kr, rad 1")).not.toBeInTheDocument();
@@ -195,18 +232,27 @@ describe("det korta formuläret", () => {
     expect(screen.getByLabelText(/^Fakturanummer/)).toBeInTheDocument();
   });
 
-  it("månadsvalet skriver leveransen och behåller den fria texten", async () => {
-    await ny();
+  it("leveransen är ett val med fakturadatumet som utgångsläge, och behåller den fria texten", async () => {
+    await medArtikel();
+    const rad = screen.getByTestId("faktura-formular-rad");
+    expect(screen.queryByLabelText("Kommentar, rad 1")).not.toBeInTheDocument();
+    fireEvent.click(within(rad).getByRole("button", { name: "+ kommentar" }));
     const kommentar = screen.getByLabelText("Kommentar, rad 1");
     fireEvent.change(kommentar, { target: { value: "Projekt X" } });
-    fireEvent.click(screen.getByRole("button", { name: "förra månaden" }));
-    fireEvent.click(screen.getByRole("button", { name: "denna månad" }));
-    expect((kommentar as HTMLTextAreaElement).value).toMatch(/^\p{L}+ \d{4}\nProjekt X$/u);
+    const [manad] = within(rad).getAllByRole("button", { name: /^\p{L}+ \d{4}$/u });
+    fireEvent.click(manad);
+    expect(kommentar).toHaveValue(`${manad.textContent}\nProjekt X`);
+    const datum = within(rad).getByRole("button", { name: /^\d{4}-\d{2}-\d{2}$/ });
+    expect(datum).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(datum);
+    expect(datum).toHaveAttribute("aria-pressed", "true");
+    expect(kommentar).toHaveValue("Projekt X");
   });
 
   it("sparar en fri rad som artikel och använder den", async () => {
     visa();
     fireEvent.click(screen.getByRole("button", { name: "Ny faktura" }));
+    fireEvent.change(await screen.findByLabelText("Artikel, rad 1"), { target: { value: "" } });
     fireEvent.change(await screen.findByLabelText("Text, rad 1"), { target: { value: "Resa" } });
     fireEvent.change(screen.getByLabelText("Pris kr, rad 1"), { target: { value: "500" } });
     fireEvent.change(screen.getByLabelText("Antal, rad 1"), { target: { value: "3" } });

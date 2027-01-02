@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Knapp } from "@/components/skal/Formular";
 import { LasKnapp } from "@/components/skal/LasKnapp";
 import { KOLUMN_BREDD, MOBIL_KOLUMN_BREDD, kolumnerPaMobil } from "@/components/skal/VySektion";
 import { useBeslutFokus } from "@/components/skal/BeslutFokus";
@@ -133,11 +134,11 @@ export function VyRad({
   kopplaLonebesked?: VyRadData["kopplaLonebesked"];
   /** En obokad lön med entydig utbetalning: länken `bokför`, ett tryck. */
   bokforLon?: VyRadData["bokforLon"];
-  /** En obetald faktura: länken `registrera betalning` och dess fält. */
+  /** En obetald faktura: knappen `Registrera betalning` och dess fält. */
   betalning?: VyRadData["betalning"];
   /** Ett fakturautkast i Fakturor: `utfärda` · `ändra` · `ta bort`. */
   utkast?: VyRadData["utkast"];
-  /** En utfärdad faktura: `pdf` · `skriv e-post` · `markera skickad`. */
+  /** En utfärdad faktura: `Skicka` · `pdf` · `redan skickad`. */
   skicka?: VyRadData["skicka"];
   /** En betald fakturas PDF. */
   pdf?: VyRadData["pdf"];
@@ -254,7 +255,7 @@ export function VyRad({
             <Markerad text={titel} index={traff?.titel} />
           </span>
         )}
-        {(metaText || kvitto || forsokIgen || koppla || bokforLon || betalning || fraga || underlagsval || utkast || skicka || pdf || likadan || (lankar && detalj)) && (
+        {(metaText || kvitto || forsokIgen || koppla || bokforLon || fraga || underlagsval || utkast || skicka || pdf || likadan || (lankar && detalj)) && (
           <span
             className={`bok-mono ${storlek === "desktop" ? "text-[11px]" : "text-[12px]"}`}
             style={{ color: metaFarg(variant, ageDays) }}
@@ -270,14 +271,6 @@ export function VyRad({
             {forsokIgen && <ForsokIgenLank {...forsokIgen} forsta={!meta && !kvitto} />}
             {koppla && <KopplaLonebeskedLank {...koppla} forsta={!meta && !kvitto && !forsokIgen} />}
             {bokforLon && <BokforLonLank {...bokforLon} forsta={!meta && !kvitto && !forsokIgen && !koppla} />}
-            {betalning && !betalar && (
-              <MetaLank
-                text="registrera betalning"
-                titel="Registrera en betalning på fakturan"
-                forsta={!meta && !kvitto && !forsokIgen && !koppla && !bokforLon}
-                onTryck={() => setBetalar(true)}
-              />
-            )}
             {utkast && <UtkastLankar utkast={utkast} forsta={!meta} />}
             {skicka && <SkickaLankar skicka={skicka} forsta={!meta} />}
             {pdf && <PdfLank pdfUrl={pdf} forsta={!meta} />}
@@ -306,6 +299,13 @@ export function VyRad({
                   onTryck={() => detalj.oppna(l.mal)}
                 />
               ))}
+          </span>
+        )}
+        {betalning && !betalar && (
+          <span className="pt-[6px]">
+            <Knapp type="button" liten sekundar onClick={() => setBetalar(true)}>
+              Registrera betalning
+            </Knapp>
           </span>
         )}
         {betalning && betalar && <Betalning {...betalning} onKlar={() => setBetalar(false)} />}
@@ -582,9 +582,9 @@ function Betalning({ invoiceId, kvar, onKlar }: { invoiceId: string; kvar: numbe
         type="button"
         disabled={!giltigt || lage === "skickar"}
         onClick={skicka}
-        className="bok-mono text-[12px] text-bok-lank hover:underline disabled:opacity-60"
+        className="rounded-md bg-bok-black px-3 py-[5px] text-[13px] text-bok-yta hover:bg-bok-black-hover disabled:opacity-60"
       >
-        {lage === "skickar" ? "registrerar…" : "registrera"}
+        {lage === "skickar" ? "Bokför…" : "Bokför betalningen"}
       </button>
       <button type="button" onClick={onKlar} className="bok-mono text-[12px] text-bok-meta hover:underline">
         avbryt

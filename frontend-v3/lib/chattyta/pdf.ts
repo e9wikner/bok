@@ -16,3 +16,16 @@ export async function oppnaPdf(pdfUrl: string): Promise<void> {
   if (flik) flik.location.href = url;
   else if (typeof window !== "undefined") window.open(url, "_blank");
 }
+
+/** Hämtar PDF:en som blob och sparar den med fakturans namn. */
+export async function laddaNerPdf(pdfUrl: string, filnamn: string): Promise<void> {
+  const { data } = await apiClient.get<Blob>(pdfUrl, { responseType: "blob" });
+  const url = URL.createObjectURL(data);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filnamn;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

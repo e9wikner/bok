@@ -91,7 +91,7 @@ export interface VyRadData {
     serverFel?: string | null;
   };
   /**
-   * En utfärdad faktura (F2): `pdf`, `skriv e-post` och `markera skickad`,
+   * En utfärdad faktura (F2): knappen `Skicka`, `pdf` och `redan skickad`,
    * eller `ångra skickad` när `skickad` finns. Bok skickar ingenting själv.
    */
   skicka?: {
