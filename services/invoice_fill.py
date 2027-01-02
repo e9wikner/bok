@@ -12,8 +12,8 @@ What this module deliberately does not do:
   form. The human's press in the form saves and issues it, as when they typed
   it themselves. Only the `agent_runs` row (cost) and its events are written.
 - Guess in silence. What the sentence does not say is left empty, and every
-  figure that is neither in the sentence nor on an earlier invoice comes back
-  with a note to check it. Those notes are computed here, not by the model.
+  figure that is neither in the sentence nor on the same row of the latest
+  invoice comes back with a note to check it. Those notes are computed here, not by the model.
 
 Layering (AGENTS.md): no SQL here, and no HTTP.
 """
@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic import ValidationError as ArgsError
 
 from domain.invoice_draft_models import Article, Customer, InvoiceDraft, InvoiceDraftRow
-from domain.invoice_models import Invoice
+from domain.invoice_models import Invoice, InvoiceRow
 from domain.invoice_validation import (
     normalize_delivery,
     parse_quantity_centi,
@@ -354,6 +354,17 @@ def _price_ore(value: Optional[str]) -> Optional[int]:
     return int(Decimal(cleaned.replace(",", ".")) * 100)
 
 
+def _same_service(
+    invoice: Invoice, article: Optional[Article], description: str
+) -> List[InvoiceRow]:
+    return [
+        r
+        for r in invoice.rows
+        if (article and r.article_number == article.article_number)
+        or r.description.strip().lower() == description.lower()
+    ]
+
+
 def _resolve(
     args: FillArgs,
     *,
@@ -374,9 +385,7 @@ def _resolve(
                 "customer_id must be one from the list",
                 args.customer_id,
             )
-    earlier = [
-        r for i in (history.get(customer.name, []) if customer else []) for r in i.rows
-    ]
+    earlier = history.get(customer.name, []) if customer else []
     by_number = {a.article_number: a for a in articles}
     said = numbers_in(text)
     invoice_date = args.invoice_date or today
@@ -407,15 +416,17 @@ def _resolve(
             raise ValidationError(
                 "missing_description", "A row needs an article or a description"
             )
-        before = next(
+        # The same service on the newest invoice that has it. Only its figures
+        # vouch for this row's: a number on another line says nothing here.
+        same = next(
             (
-                e
-                for e in earlier
-                if (article and e.article_number == article.article_number)
-                or e.description.strip().lower() == description.lower()
+                found
+                for invoice in earlier
+                if (found := _same_service(invoice, article, description))
             ),
-            None,
+            [],
         )
+        before = same[0] if same else None
         price = _price_ore(r.unit_price_kr)
         if price is None:
             if article:
@@ -430,7 +441,7 @@ def _resolve(
         if quantity is None:
             checks.append(f"{where}Antalet saknas.")
         elif quantity not in said and quantity not in {
-            e.quantity_centi or e.quantity * 100 for e in earlier
+            e.quantity_centi or e.quantity * 100 for e in same
         }:
             checks.append(
                 f"{where}Antalet {_quantity_text(quantity)} står inte i din text. "
@@ -446,7 +457,7 @@ def _resolve(
         elif (
             not article
             and price not in said
-            and price not in {e.unit_price for e in earlier}
+            and price not in {e.unit_price for e in same}
         ):
             checks.append(
                 f"{where}Priset {_kr(price)} kr står inte i din text. Kontrollera det."

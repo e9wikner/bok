@@ -162,6 +162,26 @@ def test_earlier_invoice_is_read_and_a_duplicate_is_flagged(books, client, human
     assert "2026-1" in form["notes"][0]
 
 
+def test_a_figure_on_another_row_of_the_earlier_invoice_does_not_vouch(
+    books, client, human
+):
+    draft = books.propose()
+    assert f1._issue(client, human, draft["draft_id"]).status_code == 201
+    # 28 och 800 står på förra fakturan, men för konsulttjänsterna.
+    form, _ = _fill(
+        "QRTECH, en resa",
+        _turn(
+            _args(
+                books,
+                {"description": "Resa", "quantity": "28", "unit_price_kr": "800"},
+            )
+        ),
+    )
+    notes = "\n".join(form["notes"])
+    assert "Antalet 28 står inte i din text" in notes
+    assert "Priset 800 kr står inte i din text" in notes
+
+
 def test_a_draft_waiting_to_be_issued_is_flagged(books):
     books.propose()
     args = _args(
