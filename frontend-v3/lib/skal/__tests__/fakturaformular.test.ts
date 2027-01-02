@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   antalCenti,
+  flyttaManad,
   forfallodag,
   formFranUtkast,
+  kopiaFranUtkast,
   lasKommentar,
   mailtoLank,
+  medManad,
   nyttForm,
   radBelopp,
   radFranArtikel,
@@ -14,6 +17,7 @@ import {
   tomRad,
   validera,
   type FakturaForm,
+  type UtkastSvar,
 } from "@/lib/skal/fakturaformular";
 
 const ARTIKEL = {
@@ -198,5 +202,70 @@ describe("fakturaformuläret", () => {
     expect(mailtoLank({ to: "a@b.se", subject: "Faktura 1", body: "Hej\nhej" })).toBe(
       "mailto:a%40b.se?subject=Faktura%201&body=Hej%0Ahej"
     );
+  });
+});
+
+describe("ny likadan", () => {
+  const utkast = (rad: Partial<UtkastSvar["rows"][number]>, over: Partial<UtkastSvar> = {}): UtkastSvar => ({
+    id: "d1",
+    customer_id: "c1",
+    customer_name: "Acme AB",
+    invoice_number: "2026-4",
+    invoice_date: "2026-12-02",
+    due_date: "2026-12-22",
+    reference: "Anna",
+    delivery_month: null,
+    delivery_from: null,
+    delivery_to: null,
+    status: "issued",
+    rows: [
+      {
+        article_id: "a1",
+        description: "Konsulttimme",
+        quantity_centi: 4200,
+        unit: "h",
+        unit_price: 95000,
+        vat_code: "MP1",
+        revenue_account: "3011",
+        delivery_from: null,
+        delivery_to: null,
+        delivery_month: null,
+        comment: null,
+        ...rad,
+      },
+    ],
+    ...over,
+  });
+
+  it("månaden flyttas lika långt som fakturadatumet, över årsskiftet", () => {
+    expect(flyttaManad("2026-12", 1)).toBe("2027-01");
+    expect(flyttaManad("2027-01", -1)).toBe("2026-12");
+    const { form: f, noteringar } = kopiaFranUtkast(utkast({ delivery_month: "2026-11", comment: "Projekt X" }), "2027-01-04");
+    expect(f).toMatchObject({ kundId: "c1", datum: "2027-01-04", nummer: "", referens: "Anna", villkor: "20" });
+    expect(f.rader[0]).toMatchObject({ antal: "42", pris: "950", kommentar: "december 2026\nProjekt X" });
+    expect(noteringar).toEqual([]);
+  });
+
+  it("ett exakt datum följer inte med, och det sägs", () => {
+    const { form: f, noteringar } = kopiaFranUtkast(
+      utkast({ delivery_from: "2026-11-03", delivery_to: "2026-11-05", comment: "Projekt X" }),
+      "2027-01-04"
+    );
+    expect(f.rader[0].kommentar).toBe("Projekt X");
+    expect(noteringar[0]).toMatch(/leveransdatum är borttaget/);
+  });
+
+  it("säger till när månaden är samma som på den förra fakturan", () => {
+    const { form: f, noteringar } = kopiaFranUtkast(utkast({ delivery_month: "2026-11" }), "2026-12-20");
+    expect(f.rader[0].kommentar).toBe("november 2026");
+    expect(noteringar[0]).toMatch(/Samma månad/);
+  });
+
+  it("varnar när radens text nämner en månad", () => {
+    expect(kopiaFranUtkast(utkast({ description: "Konsult november" }), "2027-01-04").noteringar).toHaveLength(1);
+  });
+
+  it("medManad byter leveransen och behåller texten", () => {
+    expect(medManad("2026-07-01\nProjekt X", "2026-08")).toBe("augusti 2026\nProjekt X");
   });
 });

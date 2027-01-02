@@ -43,10 +43,10 @@ const LONER = lonerVy({
 describe("Fakturering och Löner har ingen knapp i vyn (testfall 17)", () => {
   it("Fakturering har ingen knapp i vyn, bara radernas länkar", () => {
     render(<VyInnehall vy={fakturering} data={FAKTUROR} />);
-    // En obetald faktura har länken `registrera betalning` i metaraden,
+    // En obetald faktura har knappen `Registrera betalning`,
     // som en lön har `bokför`; vyn har ingen primärknapp.
     expect(screen.queryAllByRole("button").map((b) => b.textContent)).toEqual(
-      screen.queryAllByRole("button").map(() => "registrera betalning")
+      screen.queryAllByRole("button").map(() => "Registrera betalning")
     );
   });
 

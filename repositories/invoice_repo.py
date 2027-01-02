@@ -6,7 +6,7 @@ invoice can run in one `with db.transaction():`.
 
 import uuid
 from datetime import date, datetime
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 from db.database import db
 from domain.invoice_models import Invoice, InvoiceRow, Payment
@@ -469,6 +469,38 @@ class InvoiceRepository:
             r["customer_name"]: (r["invoice_number"], as_date(r["invoice_date"]))
             for r in rows
         }
+
+    @staticmethod
+    def recent_by_customer_names(
+        names: List[str], per_customer: int
+    ) -> Dict[str, List[Invoice]]:
+        """`{customer_name: [invoice, ...]}`, each name's latest invoices with
+        their rows, newest first. Cancelled ones are left out."""
+        unique = list(dict.fromkeys(names))
+        if not unique:
+            return {}
+        placeholders = ", ".join("?" for _ in unique)
+        rows = db.execute(
+            f"""
+            SELECT id, customer_name FROM (
+                SELECT id, customer_name, invoice_date,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY customer_name
+                           ORDER BY invoice_date DESC, created_at DESC
+                       ) AS n
+                FROM invoices
+                WHERE customer_name IN ({placeholders}) AND status != 'cancelled'
+            ) WHERE n <= ?
+            ORDER BY customer_name, n
+            """,
+            (*unique, per_customer),
+        ).fetchall()
+        recent: Dict[str, List[Invoice]] = {}
+        for row in rows:
+            invoice = InvoiceRepository.get(row["id"])
+            if invoice:
+                recent.setdefault(row["customer_name"], []).append(invoice)
+        return recent
 
     @staticmethod
     def find_id_by_number(invoice_number: str) -> Optional[str]:

@@ -389,7 +389,7 @@ class AgentRun:
     """
 
     id: str
-    trigger: str  # 'schedule' | 'manual' | 'thread'
+    trigger: str  # 'schedule' | 'manual' | 'thread' | 'invoice_form'
     status: str  # 'running' | 'completed' | 'failed' | 'abandoned'
     started_at: datetime
     model: str

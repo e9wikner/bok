@@ -3,12 +3,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useFakturaFormular } from "@/components/skal/FakturaKontext";
+import { SkickaKnapp } from "@/components/skal/FakturaSkicka";
+import { Knapp } from "@/components/skal/Formular";
 import { useBeslutFokus } from "@/components/skal/BeslutFokus";
 import { useUtfardaFaktura, utfardaFelText } from "@/hooks/useUtfardaFaktura";
-import apiClient from "@/lib/api";
 import { DRAFTS_NYCKEL, FAKTUROR_NYCKEL, UTFARDA_KVAR } from "@/lib/chattyta/api";
 import { oppnaPdf } from "@/lib/chattyta/pdf";
-import { fakturaApi, idag, mailtoLank, serverFel } from "@/lib/skal/fakturaformular";
+import { fakturaApi, idag, serverFel } from "@/lib/skal/fakturaformular";
 import type { VyRadData } from "@/lib/skal/vydata";
 
 /**
@@ -49,7 +50,7 @@ function Fel({ text }: { text: string }) {
   );
 }
 
-/** Att utfärda: `utfärda` · `ändra` · `ta bort` · `visa i chatten`. */
+/** Att utfärda: knappen `Utfärda och bokför`, och `ändra` · `ta bort` · `visa i chatten`. */
 export function UtkastLankar({ utkast, forsta }: { utkast: NonNullable<VyRadData["utkast"]>; forsta: boolean }) {
   const queryClient = useQueryClient();
   const formular = useFakturaFormular();
@@ -90,11 +91,8 @@ export function UtkastLankar({ utkast, forsta }: { utkast: NonNullable<VyRadData
 
   return (
     <>
-      {kanUtfarda && (
-        <Lank text={lage.lage === "natverk" ? "försök igen" : "utfärda"} titel="Utfärda: bokför fakturan och skapa PDF:en" forsta={forsta} onTryck={utfarda} />
-      )}
       {formular && (
-        <Lank text="ändra" titel="Öppna i formuläret" forsta={forsta && !kanUtfarda} onTryck={() => formular.andra(utkast.draftId)} />
+        <Lank text="ändra" titel="Öppna i formuläret" forsta={forsta} onTryck={() => formular.andra(utkast.draftId)} />
       )}
       {tarBort === "fraga" ? (
         <>
@@ -125,25 +123,19 @@ export function UtkastLankar({ utkast, forsta }: { utkast: NonNullable<VyRadData
         />
       )}
       {felText && <Fel text={felText} />}
+      {kanUtfarda && (
+        <span className="block pt-[6px] font-sans">
+          <Knapp type="button" liten onClick={utfarda}>
+            {lage.lage === "natverk" ? "Försök igen" : "Utfärda och bokför"}
+          </Knapp>
+        </span>
+      )}
       {tarBort === "fel" && <Fel text="Utkastet kunde inte tas bort. Ladda om och försök igen." />}
     </>
   );
 }
 
-/** Hämtar PDF:en som blob och sparar den med fakturans namn. */
-async function laddaNerPdf(pdfUrl: string, filnamn: string): Promise<void> {
-  const { data } = await apiClient.get<Blob>(pdfUrl, { responseType: "blob" });
-  const url = URL.createObjectURL(data);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filnamn;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-/** Att skicka och skickade: `pdf` · `skriv e-post` · `markera skickad` / `ångra skickad`. */
+/** Att skicka: knappen `Skicka`, och `pdf` · `redan skickad`. Skickade: `pdf` · `ångra skickad`. */
 export function SkickaLankar({ skicka, forsta }: { skicka: NonNullable<VyRadData["skicka"]>; forsta: boolean }) {
   const queryClient = useQueryClient();
   const [markerar, setMarkerar] = useState(false);
@@ -173,14 +165,6 @@ export function SkickaLankar({ skicka, forsta }: { skicka: NonNullable<VyRadData
       .catch((e: unknown) => setFel(serverFel(e, "Det gick inte att ångra.")))
       .finally(() => setLage("redo"));
   };
-  const skrivEpost = () => {
-    setFel(null);
-    if (skicka.pdfUrl) {
-      void laddaNerPdf(skicka.pdfUrl, skicka.filnamn).catch(() => setFel("PDF:en kunde inte hämtas."));
-    }
-    if (skicka.epost) window.location.href = mailtoLank(skicka.epost);
-  };
-
   const falt =
     "bok-mono rounded-md border border-bok-linje bg-bok-yta px-2 py-[3px] text-[12px] text-bok-text focus:border-bok-lank focus:outline-none";
 
@@ -189,23 +173,11 @@ export function SkickaLankar({ skicka, forsta }: { skicka: NonNullable<VyRadData
       {skicka.pdfUrl && (
         <Lank text="pdf" titel="Öppna den sparade PDF:en" forsta={forsta} onTryck={() => void oppnaPdf(skicka.pdfUrl!)} />
       )}
-      {!skicka.skickad && skicka.epost && (
-        <Lank
-          text="skriv e-post"
-          titel={
-            skicka.epost.to
-              ? `Laddar ner PDF:en och öppnar ett mejl till ${skicka.epost.to}. Bifoga PDF:en.`
-              : "Laddar ner PDF:en och öppnar ett mejl. Kunden saknar e-post."
-          }
-          forsta={forsta && !skicka.pdfUrl}
-          onTryck={skrivEpost}
-        />
-      )}
       {!skicka.skickad && !markerar && (
         <Lank
-          text="markera skickad"
-          titel="När du har skickat fakturan"
-          forsta={forsta && !skicka.pdfUrl && !skicka.epost}
+          text="redan skickad"
+          titel="Skickad på annat sätt: ange dagen"
+          forsta={forsta && !skicka.pdfUrl}
           onTryck={() => setMarkerar(true)}
         />
       )}
@@ -245,8 +217,27 @@ export function SkickaLankar({ skicka, forsta }: { skicka: NonNullable<VyRadData
           </button>
         </span>
       )}
+      {!skicka.skickad && !markerar && (
+        <span className="block pt-[6px]">
+          <SkickaKnapp skicka={skicka} liten />
+        </span>
+      )}
       {fel && <Fel text={fel} />}
     </>
+  );
+}
+
+/** `ny likadan`: en ny faktura ifylld som den här. Ingenting sparas förrän i formuläret. */
+export function LikadanLank({ draftId, forsta }: { draftId: string; forsta: boolean }) {
+  const formular = useFakturaFormular();
+  if (!formular) return null;
+  return (
+    <Lank
+      text="ny likadan"
+      titel="Ny faktura med samma kund, rader och priser"
+      forsta={forsta}
+      onTryck={() => formular.kopiera(draftId)}
+    />
   );
 }
 

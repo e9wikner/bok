@@ -1,85 +1,101 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FakturaFormular } from "@/components/skal/FakturaFormular";
+import { FakturaUtfardad } from "@/components/skal/FakturaSkicka";
 import { FAKTURA_FORMULAR_ID, useFakturaFormular } from "@/components/skal/FakturaKontext";
-import { Knapp, Rubrik } from "@/components/skal/Formular";
-import { ArtikelFormular, KundFormular, Ruta } from "@/components/skal/RegisterFormular";
+import { FALT, Knapp, Rubrik } from "@/components/skal/Formular";
+import { ArtikelFormular, KundFormular } from "@/components/skal/RegisterFormular";
+import { fakturaApi, fyllFel } from "@/lib/skal/fakturaformular";
 import { VyBanner } from "@/components/skal/VyBanner";
 import { formatBelopp } from "@/lib/skal/format";
 import { ARTIKLAR_NYCKEL, KUNDER_NYCKEL, artikelMeta, kundMeta, useArtiklar, useKunder } from "@/lib/skal/kunder";
 
 /**
- * Fakturors egna delar runt listan: åtgärdsraden överst (`Ny faktura`,
- * `Ny kund`, `Ny artikel`) och registren sist (Kunder, Artiklar). Kunder och
- * artiklar låg tidigare under Inställningar; de står här, där fakturorna
- * skrivs ur dem.
+ * Fakturors egna delar runt listan: överst fältet och `Ny faktura`, sist
+ * registren (Kunder, Artiklar), där fakturorna skrivs ur dem.
  */
 
-
-type Oppet = "kund" | "artikel" | null;
-
-/** Överst i Fakturor: tre knappar, och formuläret som den tryckta fäller ut. */
+/** Överst i Fakturor: fältet, och formuläret som det öppnar. */
 export function FakturaAtgarder() {
   const faktura = useFakturaFormular();
-  const queryClient = useQueryClient();
-  const [oppet, setOppet] = useState<Oppet>(null);
-  const fakturaOppen = !!faktura?.oppet;
+  const oppet = faktura?.oppet;
+  // Här och inte i fältet, så att texten står kvar efter `Avbryt`.
+  const [mening, setMening] = useState("");
 
   return (
     <div id={FAKTURA_FORMULAR_ID} className="flex scroll-mt-4 flex-col pt-[14px]">
-      {!fakturaOppen && oppet === null && (
-        <div className="flex flex-wrap gap-2" data-testid="faktura-atgarder">
-          <Knapp type="button" onClick={() => faktura?.oppnaNy()}>
-            Ny faktura
-          </Knapp>
-          <Knapp type="button" sekundar onClick={() => setOppet("kund")}>
-            Ny kund
-          </Knapp>
-          <Knapp type="button" sekundar onClick={() => setOppet("artikel")}>
-            Ny artikel
-          </Knapp>
-        </div>
+      {!oppet && <FakturaFalt text={mening} onText={setMening} />}
+      {oppet?.typ === "utfardad" && (
+        <FakturaUtfardad invoiceId={oppet.invoiceId} nummer={oppet.nummer} onKlar={() => faktura?.stang()} />
       )}
-      {fakturaOppen && faktura?.oppet && (
+      {oppet && oppet.typ !== "utfardad" && (
         <FakturaFormular
-          key={faktura.oppet.typ === "andra" ? faktura.oppet.draftId : "ny"}
-          draftId={faktura.oppet.typ === "andra" ? faktura.oppet.draftId : undefined}
-          onKlar={faktura.stang}
+          key={"draftId" in oppet ? `${oppet.typ}:${oppet.draftId}` : oppet.typ}
+          draftId={oppet.typ === "andra" ? oppet.draftId : undefined}
+          kopiaAv={oppet.typ === "kopia" ? oppet.draftId : undefined}
+          ifylld={oppet.typ === "ifylld" ? oppet.ifylld : undefined}
+          notering={oppet.typ === "ny" ? oppet.notering : undefined}
+          onKlar={(sparad) => {
+            if (sparad) setMening("");
+            faktura?.stang();
+          }}
+          onUtfardad={(invoiceId, nummer) => {
+            setMening("");
+            faktura?.visaUtfardad(invoiceId, nummer);
+          }}
         />
-      )}
-      {!fakturaOppen && oppet === "kund" && (
-        <Ruta rubrik="Ny kund">
-          <KundFormular
-            onSparad={() => {
-              void queryClient.invalidateQueries({ queryKey: KUNDER_NYCKEL });
-              setOppet(null);
-            }}
-            onAvbryt={() => setOppet(null)}
-          />
-        </Ruta>
-      )}
-      {!fakturaOppen && oppet === "artikel" && (
-        <Ruta rubrik="Ny artikel">
-          <ArtikelFormular
-            onSparad={() => {
-              void queryClient.invalidateQueries({ queryKey: ARTIKLAR_NYCKEL });
-              setOppet(null);
-            }}
-            onAvbryt={() => setOppet(null)}
-          />
-        </Ruta>
       )}
     </div>
   );
 }
+
+/**
+ * En väg in: `Ny faktura`. Med text i fältet ("Acme, 42 timmar i december")
+ * fyller agenten i formuläret, utan text den förra fakturan. Kan agenten inte
+ * öppnas formuläret ändå, med orsaken. Ingenting sparas här.
+ */
+function FakturaFalt({ text, onText }: { text: string; onText: (t: string) => void }) {
+  const faktura = useFakturaFormular();
+  const fyll = useMutation({
+    mutationFn: (t: string) => fakturaApi.fyll(t),
+    onSuccess: (ifylld) => faktura?.oppnaIfylld(ifylld),
+    onError: (e) => faktura?.oppnaNy(fyllFel(e)),
+  });
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (fyll.isPending) return;
+        if (text.trim()) fyll.mutate(text.trim());
+        else faktura?.oppnaNy();
+      }}
+    >
+      <input
+        aria-label="Vad ska faktureras?"
+        placeholder="T.ex. Acme, 42 h i december"
+        maxLength={1000}
+        value={text}
+        disabled={fyll.isPending}
+        onChange={(e) => onText(e.target.value)}
+        className={`${FALT} min-w-0 flex-1`}
+      />
+      <Knapp disabled={fyll.isPending}>{fyll.isPending ? "Fyller i…" : "Ny faktura"}</Knapp>
+    </form>
+  );
+}
+
+const NY_KUND = "__ny-kund__";
+const NY_ARTIKEL = "__ny-artikel__";
 
 /** Sist i Fakturor: registren, med `ändra` per rad. */
 export function FakturaRegisterLista() {
   const kunder = useKunder();
   const artiklar = useArtiklar();
   const queryClient = useQueryClient();
+  // Raden som ändras, eller `NY_KUND`/`NY_ARTIKEL`.
   const [andrar, setAndrar] = useState<string | null>(null);
 
   if (kunder.isError || artiklar.isError) {
@@ -93,8 +109,19 @@ export function FakturaRegisterLista() {
 
   return (
     <div data-testid="faktura-register">
-      <Rubrik>Kunder</Rubrik>
-      {kunder.data.length === 0 && <Tom text="Inga kunder än. Lägg till en med Ny kund." />}
+      <RegisterRubrik text="Kunder" ny="Ny kund" onNy={() => setAndrar(NY_KUND)} />
+      {andrar === NY_KUND && (
+        <div className="py-3">
+          <KundFormular
+            onSparad={() => {
+              void queryClient.invalidateQueries({ queryKey: KUNDER_NYCKEL });
+              setAndrar(null);
+            }}
+            onAvbryt={() => setAndrar(null)}
+          />
+        </div>
+      )}
+      {kunder.data.length === 0 && <Tom text="Inga kunder än." />}
       {kunder.data.map((k) =>
         andrar === k.id ? (
           <div key={k.id} className="py-3">
@@ -112,8 +139,19 @@ export function FakturaRegisterLista() {
         )
       )}
 
-      <Rubrik>Artiklar</Rubrik>
-      {artiklar.data.length === 0 && <Tom text="Inga artiklar än. Lägg till en med Ny artikel." />}
+      <RegisterRubrik text="Artiklar" ny="Ny artikel" onNy={() => setAndrar(NY_ARTIKEL)} />
+      {andrar === NY_ARTIKEL && (
+        <div className="py-3">
+          <ArtikelFormular
+            onSparad={() => {
+              void queryClient.invalidateQueries({ queryKey: ARTIKLAR_NYCKEL });
+              setAndrar(null);
+            }}
+            onAvbryt={() => setAndrar(null)}
+          />
+        </div>
+      )}
+      {artiklar.data.length === 0 && <Tom text="Inga artiklar än." />}
       {artiklar.data.map((a) =>
         andrar === a.id ? (
           <div key={a.id} className="py-3">
@@ -136,6 +174,21 @@ export function FakturaRegisterLista() {
           />
         )
       )}
+    </div>
+  );
+}
+
+function RegisterRubrik({ text, ny, onNy }: { text: string; ny: string; onNy: () => void }) {
+  return (
+    <div className="flex items-end justify-between gap-3">
+      <Rubrik>{text}</Rubrik>
+      <button
+        type="button"
+        onClick={onNy}
+        className="pb-[6px] text-[13px] text-bok-lank underline-offset-2 hover:text-bok-lank-hover hover:underline"
+      >
+        {ny}
+      </button>
     </div>
   );
 }

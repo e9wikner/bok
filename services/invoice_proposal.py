@@ -230,13 +230,19 @@ def _interval(
     return None
 
 
-def possible_duplicates(draft) -> List[dict]:
+def possible_duplicates(draft, among: Optional[Sequence[Any]] = None) -> List[dict]:
     """Invoices to the same customer (by name) with a row of the same
     article number or description whose delivery overlaps a row of the
-    draft. Stops nothing: the agent asks, the human decides."""
+    draft. Stops nothing: the agent asks, the human decides. `among`: other
+    drafts to compare with instead of the customer's invoices."""
     found: List[dict] = []
     seen = set()
-    for invoice in InvoiceRepository.list_for_customer(draft.customer_name):
+    others: Sequence[Any] = (
+        InvoiceRepository.list_for_customer(draft.customer_name)
+        if among is None
+        else among
+    )
+    for invoice in others:
         for draft_row in draft.rows:
             mine = _interval(*_row_delivery(draft_row, draft))
             if mine is None:
@@ -249,9 +255,12 @@ def possible_duplicates(draft) -> List[dict]:
                     row.description.strip().lower()
                     == draft_row.description.strip().lower()
                 )
-                theirs = _interval(
-                    row.delivery_from, row.delivery_to, row.delivery_month
+                delivery = (
+                    (row.delivery_from, row.delivery_to, row.delivery_month)
+                    if among is None
+                    else _row_delivery(row, invoice)
                 )
+                theirs = _interval(*delivery)
                 if not same or theirs is None:
                     continue
                 if theirs[0] <= mine[1] and mine[0] <= theirs[1]:
@@ -267,9 +276,7 @@ def possible_duplicates(draft) -> List[dict]:
                             "invoice_number": invoice.invoice_number,
                             "invoice_date": invoice.invoice_date.isoformat(),
                             "row": row.description,
-                            "delivery": delivery_text(
-                                row.delivery_from, row.delivery_to, row.delivery_month
-                            ),
+                            "delivery": delivery_text(*delivery),
                         }
                     )
     return found

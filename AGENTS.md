@@ -113,6 +113,20 @@ month becomes the row's delivery, the rest its `comment` (migration 065). The fo
 pending proposal (`POST /invoice-drafts/{id}/replace`, `human_only`) replaces it
 in the thread as `andra_fakturautkast` does; `discard` rejects it.
 
+The field at the top of Fakturor fills in the form from one sentence
+(`POST /invoice-drafts/fill`, `human_only`, `services/invoice_fill.py`): one
+short model session with a single tool, run with trigger `invoice_form` and
+counted with the threads in the cost statistics. It saves no draft. The server
+resolves customer, article and price, leaves what the sentence does not say
+empty, and computes the notes on figures to check and possible duplicates
+itself. `ny likadan` on an issued invoice opens the form from its
+`source_draft_id`, in the web only: a delivery month moves with the invoice
+date, an exact delivery date is dropped and said so.
+The view carries no help text: one entry (`Ny faktura`, which the agent fills
+in from the field, or from the last invoice without its quantities when the
+field is empty), and one button per row naming its next step. Make a step
+clearer by changing the step, not by explaining it.
+
 In a thread, an invoice draft is proposed as a card (`foresla_faktura`,
 `services/invoice_proposal.py`, migration 039). The draft behind a pending card
 is never edited in place: `andra_fakturautkast` creates a new draft that

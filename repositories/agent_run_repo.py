@@ -262,7 +262,8 @@ class AgentRunRepository:
     #
     # A month is the first seven characters of the stored local timestamp
     # (`datetime.now()`, written as `YYYY-MM-DD HH:MM:SS...`). A pass is any
-    # run whose trigger is not `'thread'`: the intake pass, with no human
+    # run whose trigger is neither `'thread'` nor `'invoice_form'` (the field
+    # in Fakturor, `services/invoice_fill.py`): the intake pass, with no human
     # in the loop. Read-only; `services/agent_stats.py` puts the rows together.
 
     @staticmethod
@@ -271,7 +272,7 @@ class AgentRunRepository:
         runs, their cost and tokens."""
         rows = db.execute("""
             SELECT substr(started_at, 1, 7) AS month,
-                   CASE WHEN trigger = 'thread' THEN 'thread' ELSE 'pass' END
+                   CASE WHEN trigger IN ('thread', 'invoice_form') THEN 'thread' ELSE 'pass' END
                        AS kind,
                    model,
                    COUNT(*) AS runs,
@@ -318,7 +319,7 @@ class AgentRunRepository:
                        MAX(e.kind = 'abstained') AS abstained
                 FROM agent_run_events e
                 JOIN agent_runs r ON r.id = e.run_id
-                WHERE r.trigger != 'thread' AND e.source_id IS NOT NULL
+                WHERE r.trigger NOT IN ('thread', 'invoice_form') AND e.source_id IS NOT NULL
                 GROUP BY month, e.source_id
             ) o
             ORDER BY o.month
@@ -360,7 +361,7 @@ class AgentRunRepository:
                    OR (e.kind = 'error'
                        AND json_extract(e.payload_json, '$.name') IS NULL)
             ) s ON s.run_id = r.id
-            WHERE r.trigger != 'thread' AND r.cost_ore > 0
+            WHERE r.trigger NOT IN ('thread', 'invoice_form') AND r.cost_ore > 0
             GROUP BY r.id
             ORDER BY month
             """).fetchall()

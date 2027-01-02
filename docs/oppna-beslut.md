@@ -144,6 +144,11 @@ Att utfärda och kan ändras i formuläret, som då ersätter förslaget i tråd
 4. **Leveransdatum per rad** sätts av agenten (`foresla_faktura`), via API:t eller i formulärets
    fält Kommentar: en första rad som är ett datum, en period eller en månad blir radens leverans.
 
+5. **Förberedda utkast vid månadsskiftet.** Fältet överst i Fakturor fyller i en faktura ur en
+   mening, och `ny likadan` utgår från en tidigare. Nästa steg är att Bok själv lägger utkast
+   under Att utfärda för kunder som faktureras varje månad, med antalet tomt när det är timmar.
+   Det byggs när det syns i praktiken att fältet fyller i rätt.
+
 ### Senare faser
 
 F2–F4 är ramar och specas en i taget innan de byggs.

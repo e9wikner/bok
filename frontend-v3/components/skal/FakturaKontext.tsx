@@ -1,18 +1,28 @@
 "use client";
 
+import type { IfylltForm } from "@/lib/skal/fakturaformular";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
 /**
- * Vilket fakturaformulär som står öppet i Fakturor: ett nytt, eller ett
- * utkast som ändras. Raden i Att utfärda (`ändra`, i `VyRad`) och
- * åtgärdsraden överst i vyn (`FakturaAtgarder`) delar det, därför en kontext.
+ * Vilket fakturaformulär som står öppet i Fakturor: ett nytt (med `notering`
+ * när agenten inte kunde fylla i det), den nyss utfärdade fakturan, ett utkast som
+ * ändras, en kopia av en utfärdad faktura (`ny likadan`, `draftId` är utkastet
+ * den utfärdades ur) eller ett som agenten fyllt i ur fältet överst. Raderna
+ * (`ändra` och `ny likadan`, i `VyRad`) och åtgärderna överst i vyn
+ * (`FakturaAtgarder`) delar det, därför en kontext.
  */
-export type OppetFormular = { typ: "ny" } | { typ: "andra"; draftId: string };
+export type OppetFormular = 
+  | { typ: "ny"; notering?: string }
+  | { typ: "utfardad"; invoiceId: string; nummer: string }
+  | { typ: "andra" | "kopia"; draftId: string } | { typ: "ifylld"; ifylld: IfylltForm };
 
 interface FakturaKontextVarde {
   oppet: OppetFormular | null;
-  oppnaNy: () => void;
+  oppnaNy: (notering?: string) => void;
+  visaUtfardad: (invoiceId: string, nummer: string) => void;
   andra: (draftId: string) => void;
+  kopiera: (draftId: string) => void;
+  oppnaIfylld: (ifylld: IfylltForm) => void;
   stang: () => void;
 }
 
@@ -34,8 +44,11 @@ export function FakturaKontext({ children }: { children: ReactNode }) {
   const varde = useMemo(
     () => ({
       oppet,
-      oppnaNy: () => visa({ typ: "ny" }),
+      oppnaNy: (notering?: string) => visa({ typ: "ny", notering }),
+      visaUtfardad: (invoiceId: string, nummer: string) => visa({ typ: "utfardad", invoiceId, nummer }),
       andra: (draftId: string) => visa({ typ: "andra", draftId }),
+      kopiera: (draftId: string) => visa({ typ: "kopia", draftId }),
+      oppnaIfylld: (ifylld: IfylltForm) => visa({ typ: "ifylld", ifylld }),
       stang: () => setOppet(null),
     }),
     [oppet, visa]
